@@ -94,7 +94,7 @@ app.get('/register', (req, res) => res.sendFile(path.join(__dirname, 'public', '
 app.get('/edit-profile', (req, res) => res.sendFile(path.join(__dirname, 'public', 'edit-profile.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));
 app.get('/admin/dashboard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-dashboard.html')));
-
+app.get('/auction', (req, res) => res.sendFile(path.join(__dirname, 'public', 'auction-overlay.html')));
 // ==========================================
 // 2. DATABASE CONNECTION
 // ==========================================
