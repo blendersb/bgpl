@@ -60,14 +60,78 @@
                 </div>
                 <button onclick="openAddModal()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition"><i class="fa-solid fa-plus mr-1"></i> Add Player / Owner</button>
           
-                <div class="relative w-full md:w-72">
+                <!-- <div class="relative w-full md:w-72">
                     <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400"><i class="fa-solid fa-search"></i></span>
                     <input type="text" id="directory-search" oninput="renderRegistrantsTable()" placeholder="Search participant..." class="w-full bg-slate-950 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400 shadow-inner">
-                </div>
+                </div> -->
             </div>
 
             <div class="bg-slate-800 rounded-xl p-4 border border-slate-700 overflow-hidden">
                 <div class="overflow-x-auto">
+                    <!--------filter  -->
+                    <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3.5 mb-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 text-xs text-slate-400">
+                                <span class="font-bold text-slate-200 uppercase tracking-wider">Directory Filters</span>
+                                <span id="registrants-count" class="bg-slate-800 text-amber-400 px-2.5 py-0.5 rounded-full font-bold">0 shown</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="resetRegistrantFilters()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                                    <i class="fa-solid fa-rotate-left mr-1"></i> Reset
+                                </button>
+                                <button type="button" onclick="exportRegistrantsCSV()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-3.5 py-1.5 rounded-lg transition">
+                                    <i class="fa-solid fa-file-export mr-1"></i> Export CSV
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 text-xs">
+                            <!-- Role Filter (Player / Team Owner / Both) -->
+                            <select id="filter-role" onchange="renderRegistrantsTable()" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400">
+                                <option value="">All Roles</option>
+                                <option value="Player">Player</option>
+                                <option value="Team Owner">Team Owner</option>
+                                <option value="Both">Both (Player + Owner)</option>
+                            </select>
+
+                            <!-- Registration Status -->
+                            <select id="filter-status" onchange="renderRegistrantsTable()" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400">
+                                <option value="">All Statuses</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Approved">Approved</option>
+                                <option value="Rejected">Rejected</option>
+                            </select>
+
+                            <!-- Payment Verified -->
+                            <select id="filter-payment-verified" onchange="renderRegistrantsTable()" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400">
+                                <option value="">Payment: All</option>
+                                <option value="true">Payment Verified</option>
+                                <option value="false">Payment Pending</option>
+                            </select>
+
+                            <!-- Auction Status -->
+                            <select id="filter-auction-status" onchange="renderRegistrantsTable()" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400">
+                                <option value="">Auction: All</option>
+                                <option value="Unsold">Unsold</option>
+                                <option value="Bidding">Bidding</option>
+                                <option value="Sold">Sold</option>
+                            </select>
+
+                            <!-- Assigned Team (for players) -->
+                            <select id="filter-assigned-team" onchange="renderRegistrantsTable()" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400">
+                                <option value="">Assigned Team: All</option>
+                            </select>
+
+                            <!-- Owner Team Name -->
+                            <select id="filter-owner-team-name" onchange="renderRegistrantsTable()" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400">
+                                <option value="">Owner Team Name: All</option>
+                            </select>
+
+                            <!-- Search input (kept compatible with #directory-search) -->
+                            <input id="directory-search" type="text" oninput="renderRegistrantsTable()" placeholder="Search ID, name, team..." class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400" />
+                        </div>
+                    </div>
+                    <!--filter end -->
                     <table class="w-full text-left text-sm text-slate-300">
                         <thead class="bg-slate-900 text-xs uppercase text-slate-400">
                             <tr>
@@ -89,36 +153,77 @@
 
         <!-- TAB 2: AUCTION CONTROL CENTER -->
         <div id="tab-auction" class="space-y-6 admin-tab hidden">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-800 p-4 rounded-xl border border-slate-700">
-                <div>
-                    <h3 class="text-lg font-bold text-white">Player Auction & Bidding Manager</h3>
-                    <p class="text-xs text-slate-400">Manage base prices, sold pricing, and franchise assignments for approved players.</p>
+    <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-4">
+        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+            <div>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <h3 class="text-lg font-bold text-white">Player Auction &amp; Bidding Manager</h3>
+                    <span id="auction-count" class="bg-slate-900 border border-slate-700 text-amber-400 text-xs font-bold px-2.5 py-0.5 rounded-full">0 players</span>
                 </div>
-                 <div class="relative w-full md:w-72">
-                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400"><i class="fa-solid fa-search"></i></span>
-                    <input type="text" id="auction-table-search" oninput="renderAuctionTable()" placeholder="Search participant..." class="w-full bg-slate-950 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400 shadow-inner">
-                </div>
+                <p class="text-xs text-slate-400 mt-0.5">Manage base prices, sold pricing, and franchise assignments for approved players.</p>
             </div>
-            <div class="bg-slate-800 rounded-xl p-4 border border-slate-700 overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-300">
-                        <thead class="bg-slate-900 text-xs uppercase text-slate-400">
-                            <tr>
-                                <th class="p-3">Player Id</th>
-                                <th class="p-3">Player Name</th>
-                                <th class="p-3">Base Price (₹)</th>
-                                <th class="p-3">Auction Status</th>
-                                <th class="p-3">Sold Price (₹)</th>
-                                <th class="p-3">Assigned Team</th>
-                                <th class="p-3">Team Designation</th>
-                                <th class="p-3 text-right">Update Auction</th>
-                            </tr>
-                        </thead>
-                        <tbody id="auction-table" class="divide-y divide-slate-700"></tbody>
-                    </table>
-                </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="resetAuctionFilters()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold px-3 py-2 rounded-xl text-xs transition">
+                    <i class="fa-solid fa-rotate-left mr-1"></i> Reset
+                </button>
+                <button type="button" onclick="exportAuctionCSV()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3.5 py-2 rounded-xl text-xs transition">
+                    <i class="fa-solid fa-file-export mr-1"></i> Export CSV
+                </button>
             </div>
         </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <!-- Auction Status Filter -->
+            <select id="auction-filter-status" onchange="renderAuctionTable()" class="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="">Auction Status: All</option>
+                <option value="Unsold">Unsold</option>
+                <option value="Bidding">Bidding</option>
+                <option value="Sold">Sold</option>
+            </select>
+
+            <!-- Assigned Team Filter -->
+            <select id="auction-filter-team" onchange="renderAuctionTable()" class="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="">Assigned Team: All</option>
+                <option value="None">Unassigned (None)</option>
+            </select>
+
+            <!-- Multi-field Search -->
+            <div class="relative sm:col-span-2">
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <i class="fa-solid fa-search"></i>
+                </span>
+                <input
+                    type="text"
+                    id="auction-table-search"
+                    oninput="renderAuctionTable()"
+                    placeholder="Search by name, player ID, email, phone, or team..."
+                    class="w-full bg-slate-950 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400 shadow-inner"
+                >
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-slate-800 rounded-xl p-4 border border-slate-700 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm text-slate-300">
+                <thead class="bg-slate-900 text-xs uppercase text-slate-400">
+                    <tr>
+                        <th class="p-3">Player Id</th>
+                        <th class="p-3">Player Name</th>
+                        <th class="p-3">Base Price (₹)</th>
+                        <th class="p-3">Auction Status</th>
+                        <th class="p-3">Sold Price (₹)</th>
+                        <th class="p-3">Assigned Team</th>
+                        <th class="p-3">Team Designation</th>
+                        <th class="p-3 text-right">Update Auction</th>
+                    </tr>
+                </thead>
+                <tbody id="auction-table" class="divide-y divide-slate-700"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
  <!-- TAB 3: payment-settings CENTER -->
     <div id="tab-payment-settings" class="space-y-6 admin-tab hidden">
         <!-- GRID CONTAINER FOR 2-COLUMN DESKTOP LAYOUT -->
@@ -672,40 +777,158 @@
             console.error("Failed to load admin data:", err);
         }
     }
+//////// updated on 22/11/26 //////
+    let latestFilteredRegistrants = [];
+
+    function populateTeamFilterOptions() {
+        const assignedSelect = document.getElementById('filter-assigned-team');
+        const ownerTeamSelect = document.getElementById('filter-owner-team-name');
+        if (!assignedSelect || !ownerTeamSelect || !Array.isArray(allRegistrants)) return;
+
+        const prevAssigned = assignedSelect.value;
+        const prevOwnerTeam = ownerTeamSelect.value;
+
+        const assignedTeams = [...new Set(
+            allRegistrants
+                .map(r => (r.assignedTeam || '').trim())
+                .filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b));
+
+        const ownerTeams = [...new Set(
+            allRegistrants
+                .filter(r => r.role === 'Team Owner' || r.role === 'Both')
+                .map(r => (r.teamName || '').trim())
+                .filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b));
+
+        assignedSelect.innerHTML =
+            `<option value="">Assigned Team: All</option>` +
+            `<option value="__NONE__">Unassigned / None</option>` +
+            assignedTeams.map(t => `<option value="${escapeHtmlAttr(t)}">${escapeHtmlText(t)}</option>`).join('');
+
+        ownerTeamSelect.innerHTML =
+            `<option value="">Owner Team Name: All</option>` +
+            ownerTeams.map(t => `<option value="${escapeHtmlAttr(t)}">${escapeHtmlText(t)}</option>`).join('');
+
+        if ([...assignedSelect.options].some(o => o.value === prevAssigned)) {
+            assignedSelect.value = prevAssigned;
+        }
+        if ([...ownerTeamSelect.options].some(o => o.value === prevOwnerTeam)) {
+            ownerTeamSelect.value = prevOwnerTeam;
+        }
+    }
+
+    function escapeHtmlText(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function escapeHtmlAttr(str) {
+        return escapeHtmlText(str).replace(/"/g, '&quot;');
+    }
+
+    function getFilteredRegistrants() {
+        const searchEl = document.getElementById('directory-search');
+        const query = (searchEl ? searchEl.value : '').trim().toLowerCase();
+
+        const roleFilter = document.getElementById('filter-role')?.value || '';
+        const statusFilter = document.getElementById('filter-status')?.value || '';
+        const paymentVerifiedFilter = document.getElementById('filter-payment-verified')?.value || '';
+        const auctionStatusFilter = document.getElementById('filter-auction-status')?.value || '';
+        const assignedTeamFilter = document.getElementById('filter-assigned-team')?.value || '';
+        const ownerTeamNameFilter = document.getElementById('filter-owner-team-name')?.value || '';
+
+        return (allRegistrants || []).filter(r => {
+            const fullName = (r.fullName || '').toLowerCase();
+            const teamName = (r.teamName || '').toLowerCase();
+            const assignedTeam = (r.assignedTeam || '').trim();
+            const playerId = (r.playerId || '').toLowerCase();
+            const phone = (r.phone || '').toLowerCase();
+            const email = (r.email || '').toLowerCase();
+
+            if (query) {
+                const matchesSearch =
+                    fullName.includes(query) ||
+                    teamName.includes(query) ||
+                    assignedTeam.toLowerCase().includes(query) ||
+                    playerId.includes(query) ||
+                    phone.includes(query) ||
+                    email.includes(query);
+                if (!matchesSearch) return false;
+            }
+
+            if (roleFilter && r.role !== roleFilter) return false;
+            if (statusFilter && r.status !== statusFilter) return false;
+
+            if (paymentVerifiedFilter !== '') {
+                const isVerified = Boolean(r.paymentVerified);
+                if (isVerified !== (paymentVerifiedFilter === 'true')) return false;
+            }
+
+            if (auctionStatusFilter && (r.auctionStatus || 'Unsold') !== auctionStatusFilter) {
+                return false;
+            }
+
+            if (assignedTeamFilter) {
+                if (assignedTeamFilter === '__NONE__') {
+                    if (assignedTeam !== '') return false;
+                } else if (assignedTeam.toLowerCase() !== assignedTeamFilter.toLowerCase()) {
+                    return false;
+                }
+            }
+
+            if (ownerTeamNameFilter) {
+                const isOwnerRole = r.role === 'Team Owner' || r.role === 'Both';
+                if (!isOwnerRole) return false;
+                if ((r.teamName || '').trim().toLowerCase() !== ownerTeamNameFilter.toLowerCase()) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+    }
 
     function renderRegistrantsTable() {
-        const query = document.getElementById('directory-search').value.toLowerCase();
+        populateTeamFilterOptions();
 
-        let filtered = allRegistrants.filter(p => p.fullName.toLowerCase().includes(query)|| p.teamName.toLowerCase().includes(query)|| (p.playerId && p.playerId.toLowerCase().includes(query)));
+        const filtered = getFilteredRegistrants();
+        latestFilteredRegistrants = filtered;
+
+        const countBadge = document.getElementById('registrants-count');
+        if (countBadge) {
+            countBadge.textContent = `${filtered.length} of ${(allRegistrants || []).length} shown`;
+        }
 
         document.getElementById('registrants-table').innerHTML = filtered.map(r => `
             <tr>
                 <td class="p-3">
-                    <p class="font-bold text-white">${r.playerId}</p>
-                    
+                    <p class="font-bold text-white">${escapeHtmlText(r.playerId || '-')}</p>
                 </td>
                 <td class="p-3">
-                    <p class="font-bold text-white">${r.fullName}</p>
-                    <p class="text-xs text-amber-400">${r.role}</p>
+                    <p class="font-bold text-white">${escapeHtmlText(r.fullName)}</p>
+                    <p class="text-xs text-amber-400">${escapeHtmlText(r.role)}${r.teamName ? ` • ${escapeHtmlText(r.teamName)}` : ''}</p>
                 </td>
                 <td class="p-3 text-xs">
-                    <p>${r.phone}</p>
-                    <p class="text-slate-500">${r.email}</p>
+                    <p>${escapeHtmlText(r.phone || '-')}</p>
+                    <p class="text-slate-500">${escapeHtmlText(r.email || '-')}</p>
                 </td>
                 <td class="p-3">
-                    <span class="text-xs px-2.5 py-1 rounded-md font-bold ${r.status === 'Approved' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">${r.status}</span>
+                    <span class="text-xs px-2.5 py-1 rounded-md font-bold ${r.status === 'Approved' ? 'bg-emerald-500/20 text-emerald-400' : r.status === 'Rejected' ? 'bg-rose-500/20 text-rose-400' : 'bg-amber-500/20 text-amber-400'}">${escapeHtmlText(r.status)}</span>
                 </td>
                 <td class="p-3">
                     ${r.paymentVerified ? '<span class="text-xs bg-blue-500/20 text-blue-400 px-2.5 py-1 rounded font-bold">Verified</span>' : '<span class="text-slate-500 text-xs">Pending</span>'}
                 </td>
                 <td class="p-3">
                     <button onclick="showPaymentProof('${r._id}')" class="w-full bg-amber-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-2.5 rounded-xl transition text-xs">
-                            <i class="fa-solid fa-circle-info mr-1"></i> Show Proof
+                        <i class="fa-solid fa-circle-info mr-1"></i> Show Proof
                     </button>
                 </td>
                 <td class="p-3">
-                <button onclick="openPlayerModal('${r._id}')" class="w-full bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-2.5 rounded-xl transition text-xs">
-                            <i class="fa-solid fa-circle-info mr-1"></i> Show Details
+                    <button onclick="openPlayerModal('${r._id}')" class="w-full bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-2.5 rounded-xl transition text-xs">
+                        <i class="fa-solid fa-circle-info mr-1"></i> Show Details
                     </button>
                 </td>
                 <td class="p-3 text-right space-x-1">
@@ -718,76 +941,448 @@
                     <button onclick="deleteRegistrant('${r._id}')" class="bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white px-2.5 py-1 rounded-lg text-xs transition"><i class="fa-solid fa-trash"></i></button>
                 </td>
             </tr>
-        `).join('') || `<tr><td colspan="5" class="p-4 text-center text-slate-500 text-xs">No registrants found.</td></tr>`;
+        `).join('') || `<tr><td colspan="8" class="p-4 text-center text-slate-500 text-xs">No registrants found.</td></tr>`;
     }
 
-    function renderAuctionTable() {
-        const query = document.getElementById('auction-table-search').value.toLowerCase();
-        let filtered = allRegistrants.filter(p => p.fullName.toLowerCase().includes(query)|| (p.playerId && p.playerId.toLowerCase().includes(query)));
+    function resetRegistrantFilters() {
+        const ids = [
+            'filter-role',
+            'filter-status',
+            'filter-payment-verified',
+            'filter-auction-status',
+            'filter-assigned-team',
+            'filter-owner-team-name',
+            'directory-search'
+        ];
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        renderRegistrantsTable();
+    }
 
-        const approvedPlayers = filtered.filter(r => r.status === 'Approved' && (r.role === 'Player' || r.role === 'Both'));
-        // Group by Teams
-        const owners = allRegistrants.filter(p => (p.status === 'Approved') && (p.role === 'Team Owner' || p.role === 'Both'));
+    function exportRegistrantsCSV() {
+        const rowsToExport = latestFilteredRegistrants.length ? latestFilteredRegistrants : getFilteredRegistrants();
+        if (!rowsToExport.length) {
+            if (typeof showAlert === 'function') {
+                showAlert('No registrants match the current filter to export.', 'error');
+            }
+            return;
+        }
+
+        const headers = [
+            'Player ID',
+            'Full Name',
+            'Role',
+            'Phone',
+            'Email',
+            'Status',
+            'Payment Verified',
+            'Auction Status',
+            'Category',
+            'Style',
+            'Base Price',
+            'Sold Price',
+            'Assigned Team',
+            'Team Designation',
+            'Owner Team Name',
+            'Wallet Balance',
+            'Aadhar No',
+            'Address'
+        ];
+
+        const csvCell = (val) => {
+            const str = String(val ?? '').replace(/"/g, '""');
+            return `"${str}"`;
+        };
+
+        const csvLines = [
+            headers.map(csvCell).join(','),
+            ...rowsToExport.map(r => [
+                r.playerId || '',
+                r.fullName || '',
+                r.role || '',
+                r.phone || '',
+                r.email || '',
+                r.status || '',
+                r.paymentVerified ? 'Yes' : 'No',
+                r.auctionStatus || 'Unsold',
+                r.category || '',
+                r.style || '',
+                r.basePrice ?? 0,
+                r.soldPrice ?? 0,
+                r.assignedTeam || '',
+                r.teamDesignation || '',
+                r.teamName || '',
+                r.walletBalance ?? 0,
+                r.aadhaar || '',
+                r.address || ''
+            ].map(csvCell).join(','))
+        ];
+
+        const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 10);
+        link.href = url;
+        link.download = `bgpl-2027-registrants-${stamp}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
+
+    // function renderRegistrantsTable() {
+    //     const query = document.getElementById('directory-search').value.toLowerCase();
+
+    //     let filtered = allRegistrants.filter(p => p.fullName.toLowerCase().includes(query)|| p.teamName.toLowerCase().includes(query)|| (p.playerId && p.playerId.toLowerCase().includes(query)));
+
+    //     document.getElementById('registrants-table').innerHTML = filtered.map(r => `
+    //         <tr>
+    //             <td class="p-3">
+    //                 <p class="font-bold text-white">${r.playerId}</p>
+                    
+    //             </td>
+    //             <td class="p-3">
+    //                 <p class="font-bold text-white">${r.fullName}</p>
+    //                 <p class="text-xs text-amber-400">${r.role}</p>
+    //             </td>
+    //             <td class="p-3 text-xs">
+    //                 <p>${r.phone}</p>
+    //                 <p class="text-slate-500">${r.email}</p>
+    //             </td>
+    //             <td class="p-3">
+    //                 <span class="text-xs px-2.5 py-1 rounded-md font-bold ${r.status === 'Approved' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">${r.status}</span>
+    //             </td>
+    //             <td class="p-3">
+    //                 ${r.paymentVerified ? '<span class="text-xs bg-blue-500/20 text-blue-400 px-2.5 py-1 rounded font-bold">Verified</span>' : '<span class="text-slate-500 text-xs">Pending</span>'}
+    //             </td>
+    //             <td class="p-3">
+    //                 <button onclick="showPaymentProof('${r._id}')" class="w-full bg-amber-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-2.5 rounded-xl transition text-xs">
+    //                         <i class="fa-solid fa-circle-info mr-1"></i> Show Proof
+    //                 </button>
+    //             </td>
+    //             <td class="p-3">
+    //             <button onclick="openPlayerModal('${r._id}')" class="w-full bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-2.5 rounded-xl transition text-xs">
+    //                         <i class="fa-solid fa-circle-info mr-1"></i> Show Details
+    //                 </button>
+    //             </td>
+    //             <td class="p-3 text-right space-x-1">
+    //                 ${r.status === 'Pending' ? `<button onclick="updateStatus('${r._id}', 'Approved', ${true})" class="bg-emerald-500 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-xs">Approve</button>` : ''}
+    //                 ${r.pendingEdit?.hasPendingChanges ? `
+    //                     <button onclick="handleEditAction('${r._id}', 'approve')" class="bg-blue-500 text-white font-bold px-2.5 py-1 rounded-lg text-xs">Approve Edit</button>
+    //                     <button onclick="handleEditAction('${r._id}', 'reject')" class="bg-rose-500 text-white font-bold px-2.5 py-1 rounded-lg text-xs">Reject Edit</button>
+    //                 ` : ''}
+    //                 <button onclick="openEditModal('${r._id}')" class="bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 rounded-lg text-xs"><i class="fa-solid fa-pen"></i></button>
+    //                 <button onclick="deleteRegistrant('${r._id}')" class="bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white px-2.5 py-1 rounded-lg text-xs transition"><i class="fa-solid fa-trash"></i></button>
+    //             </td>
+    //         </tr>
+    //     `).join('') || `<tr><td colspan="5" class="p-4 text-center text-slate-500 text-xs">No registrants found.</td></tr>`;
+    // }
+
+    //// update on 22-11-26 /////
+    let latestFilteredAuctionPlayers = [];
+
+function escapeAuctionHtml(val) {
+    return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function getAllTeamNames() {
+    const owners = (allRegistrants || []).filter(
+        p => p.status === 'Approved' && (p.role === 'Team Owner' || p.role === 'Both')
+    );
+
+    return [...new Set([
+        ...owners.map(o => (o.teamName || '').trim()).filter(t => t && t !== 'None'),
+        ...(allRegistrants || []).map(p => (p.teamName || '').trim()).filter(t => t && t !== 'None'),
+        ...(allRegistrants || []).map(p => (p.assignedTeam || '').trim()).filter(t => t && t !== 'None')
+    ])].sort((a, b) => a.localeCompare(b));
+}
+
+function populateAuctionTeamFilter(teamNames) {
+    const teamFilterEl = document.getElementById('auction-filter-team');
+    if (!teamFilterEl) return;
+
+    const prevValue = teamFilterEl.value;
+    teamFilterEl.innerHTML =
+        `<option value="">Assigned Team: All</option>` +
+        `<option value="None">Unassigned (None)</option>` +
+        teamNames.map(team => `<option value="${escapeAuctionHtml(team)}">${escapeAuctionHtml(team)}</option>`).join('');
+
+    if ([...teamFilterEl.options].some(opt => opt.value === prevValue)) {
+        teamFilterEl.value = prevValue;
+    }
+}
+
+function getFilteredAuctionPlayers() {
+    const query = (document.getElementById('auction-table-search')?.value || '').trim().toLowerCase();
+    const statusFilter = document.getElementById('auction-filter-status')?.value || '';
+    const teamFilter = document.getElementById('auction-filter-team')?.value || '';
+
+    const approvedPlayers = (allRegistrants || []).filter(
+        r => r.status === 'Approved' && (r.role === 'Player' || r.role === 'Both')
+    );
+
+    return approvedPlayers.filter(p => {
+        const statusVal = p.auctionStatus || 'Unsold';
+        const assignedTeamVal = (p.assignedTeam || 'None').trim() || 'None';
+
+        if (statusFilter && statusVal !== statusFilter) {
+            return false;
+        }
+
+        if (teamFilter && assignedTeamVal.toLowerCase() !== teamFilter.toLowerCase()) {
+            return false;
+        }
+
+        if (query) {
+            const haystack = [
+                p.fullName,
+                p.playerId,
+                p.email,
+                p.phone,
+                p.role,
+                p.assignedTeam,
+                p.teamName,
+                p.category
+            ]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+
+            if (!haystack.includes(query)) {
+                return false;
+            }
+        }
+
+        return true;
+    });
+}
+
+function renderAuctionTable() {
+    const teamNames = getAllTeamNames();
+    populateAuctionTeamFilter(teamNames);
+
+    const filteredPlayers = getFilteredAuctionPlayers();
+    latestFilteredAuctionPlayers = filteredPlayers;
+
+    const countEl = document.getElementById('auction-count');
+    if (countEl) {
+        const totalApproved = (allRegistrants || []).filter(
+            r => r.status === 'Approved' && (r.role === 'Player' || r.role === 'Both')
+        ).length;
+        countEl.textContent = `${filteredPlayers.length} of ${totalApproved} players`;
+    }
+
+    const tbody = document.getElementById('auction-table');
+    if (!tbody) return;
+
+    if (!filteredPlayers.length) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" class="p-6 text-center text-slate-400 text-xs">
+                    No matching approved players found for the current filter.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    tbody.innerHTML = filteredPlayers.map(p => {
+        const currentTeam = (p.assignedTeam || 'None').trim() || 'None';
+        const teamOptions = `
+            <option value="None" ${currentTeam === 'None' ? 'selected' : ''}>None</option>
+            ${teamNames.map(team => `
+                <option value="${escapeAuctionHtml(team)}" ${currentTeam.toLowerCase() === team.toLowerCase() ? 'selected' : ''}>${escapeAuctionHtml(team)}</option>
+            `).join('')}
+        `;
+
+        const currentDesignation = p.teamDesignation || 'Player';
+        const designationOptions = `
+            <option value="Player" ${currentDesignation === 'Player' ? 'selected' : ''}>Player</option>
+            <option value="Captain" ${currentDesignation === 'Captain' ? 'selected' : ''}>Captain</option>
+            <option value="Vice-Captain" ${currentDesignation === 'Vice-Captain' ? 'selected' : ''}>Vice-Captain</option>
+            <option value="Mentor" ${currentDesignation === 'Mentor' ? 'selected' : ''}>Mentor / Manager</option>
+        `;
+
+        const statusVal = p.auctionStatus || 'Unsold';
+
+        return `
+            <tr class="border-b border-slate-800 hover:bg-slate-900/40 transition">
+                <td class="p-3 font-bold text-white">${escapeAuctionHtml(p.playerId || 'N/A')}</td>
+                <td class="p-3">
+                    <p class="font-bold text-white">${escapeAuctionHtml(p.fullName)}</p>
+                    <p class="text-xs text-slate-400">${escapeAuctionHtml(p.role)}${p.phone ? ` • ${escapeAuctionHtml(p.phone)}` : ''}</p>
+                </td>
+                <td class="p-3">
+                    <input type="number" id="base-${p._id}" value="${Number(p.basePrice ?? 500)}" class="w-24 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+                </td>
+                <td class="p-3">
+                    <select id="auction-status-${p._id}" class="bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+                        <option value="Unsold" ${statusVal === 'Unsold' ? 'selected' : ''}>Unsold</option>
+                        <option value="Bidding" ${statusVal === 'Bidding' ? 'selected' : ''}>Bidding</option>
+                        <option value="Sold" ${statusVal === 'Sold' ? 'selected' : ''}>Sold</option>
+                    </select>
+                </td>
+                <td class="p-3">
+                    <input type="number" id="sold-${p._id}" value="${Number(p.soldPrice ?? 0)}" class="w-28 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+                </td>
+                <td class="p-3">
+                    <select id="team-${p._id}" class="w-36 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+                        ${teamOptions}
+                    </select>
+                </td>
+                <td class="p-3">
+                    <select id="designation-${p._id}" class="w-32 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white focus:outline-none focus:border-amber-400">
+                        ${designationOptions}
+                    </select>
+                </td>
+                <td class="p-3 text-right">
+                    <button type="button" onclick="saveAuction('${p._id}')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs transition">Save</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function resetAuctionFilters() {
+    const statusEl = document.getElementById('auction-filter-status');
+    const teamEl = document.getElementById('auction-filter-team');
+    const searchEl = document.getElementById('auction-table-search');
+
+    if (statusEl) statusEl.value = '';
+    if (teamEl) teamEl.value = '';
+    if (searchEl) searchEl.value = '';
+
+    renderAuctionTable();
+}
+
+function exportAuctionCSV() {
+    const rows = latestFilteredAuctionPlayers.length ? latestFilteredAuctionPlayers : getFilteredAuctionPlayers();
+    if (!rows.length) {
+        if (typeof showAlert === 'function') {
+            showAlert('No auction records match the current filter to export.', 'error');
+        }
+        return;
+    }
+
+    const headers = [
+        'Player ID',
+        'Player Name',
+        'Role',
+        'Phone',
+        'Email',
+        'Base Price (INR)',
+        'Auction Status',
+        'Sold Price (INR)',
+        'Assigned Team',
+        'Team Designation'
+    ];
+
+    const toCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+    const lines = [
+        headers.map(toCell).join(','),
+        ...rows.map(p => [
+            p.playerId || 'N/A',
+            p.fullName || '',
+            p.role || '',
+            p.phone || '',
+            p.email || '',
+            Number(p.basePrice ?? 500),
+            p.auctionStatus || 'Unsold',
+            Number(p.soldPrice ?? 0),
+            p.assignedTeam || 'None',
+            p.teamDesignation || 'Player'
+        ].map(toCell).join(','))
+    ];
+
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `bgpl-2027-auction-${dateStamp}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+
+
+
+    // function renderAuctionTable() {
+    //     const query = document.getElementById('auction-table-search').value.toLowerCase();
+    //     let filtered = allRegistrants.filter(p => p.fullName.toLowerCase().includes(query)|| (p.playerId && p.playerId.toLowerCase().includes(query)));
+
+    //     const approvedPlayers = filtered.filter(r => r.status === 'Approved' && (r.role === 'Player' || r.role === 'Both'));
+    //     // Group by Teams
+    //     const owners = allRegistrants.filter(p => (p.status === 'Approved') && (p.role === 'Team Owner' || p.role === 'Both'));
         
-        // Collect unique team names from owners and assigned players
-        const teamNames = [...new Set([
-            ...owners.map(o => o.teamName).filter(t => t && t !== 'None'),
-            ...allRegistrants.map(p => p.teamName).filter(t => t && t !== 'None')
-        ])];
-        document.getElementById('auction-table').innerHTML = approvedPlayers.map(p => {
-            // Build team dropdown options dynamically
-            const currentTeam = p.assignedTeam || 'None';
-            const teamOptions = `
-                <option value="None" ${currentTeam === 'None' ? 'selected' : ''}>None</option>
-                ${teamNames.map(team => `
-                    <option value="${team}" ${currentTeam === team ? 'selected' : ''}>${team}</option>
-                `).join('')}
-            `;
-            const currentDesignation = p.teamDesignation || 'Player';
-            const designationOptions = `
-                <option value="Player" ${currentDesignation === 'Player' ? 'selected' : ''}>Player</option>
-                <option value="Captain" ${currentDesignation === 'Captain' ? 'selected' : ''}>Captain</option>
-                <option value="Vice-Captain" ${currentDesignation === 'Vice-Captain' ? 'selected' : ''}>Vice-Captain</option>
-                <option value="Mentor" ${currentDesignation === 'Mentor' ? 'selected' : ''}>Mentor / Manager</option>
-            `;
-            return `
-                <tr class="border-b border-slate-800">
-                    <td class="p-3 font-bold text-white">
-                        ${p.playerId || 'N/A'} 
-                    </td>
-                    <td class="p-3 font-bold text-white">
-                        ${p.fullName} <span class="text-xs text-slate-400 font-normal">(${p.role})</span>
-                    </td>
-                    <td class="p-3">
-                        <input type="number" id="base-${p._id}" value="${p.basePrice || 500}" class="w-24 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
-                    </td>
-                    <td class="p-3">
-                        <select id="auction-status-${p._id}" class="bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
-                            <option value="Unsold" ${p.auctionStatus === 'Unsold' ? 'selected' : ''}>Unsold</option>
-                            <option value="Bidding" ${p.auctionStatus === 'Bidding' ? 'selected' : ''}>Bidding</option>
-                            <option value="Sold" ${p.auctionStatus === 'Sold' ? 'selected' : ''}>Sold</option>
-                        </select>
-                    </td>
-                    <td class="p-3">
-                        <input type="number" id="sold-${p._id}" value="${p.soldPrice || 0}" class="w-28 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
-                    </td>
-                    <td class="p-3">
-                        <select id="team-${p._id}" class="w-32 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
-                            ${teamOptions}
-                        </select>
-                    </td>
-                    <td class="p-3">
-                        <select id="designation-${p._id}" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
-                            ${designationOptions}
-                        </select>
-                    </td>
-                    <td class="p-3 text-right">
-                        <button onclick="saveAuction('${p._id}')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs transition">Save</button>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-    }
+    //     // Collect unique team names from owners and assigned players
+    //     const teamNames = [...new Set([
+    //         ...owners.map(o => o.teamName).filter(t => t && t !== 'None'),
+    //         ...allRegistrants.map(p => p.teamName).filter(t => t && t !== 'None')
+    //     ])];
+    //     document.getElementById('auction-table').innerHTML = approvedPlayers.map(p => {
+    //         // Build team dropdown options dynamically
+    //         const currentTeam = p.assignedTeam || 'None';
+    //         const teamOptions = `
+    //             <option value="None" ${currentTeam === 'None' ? 'selected' : ''}>None</option>
+    //             ${teamNames.map(team => `
+    //                 <option value="${team}" ${currentTeam === team ? 'selected' : ''}>${team}</option>
+    //             `).join('')}
+    //         `;
+    //         const currentDesignation = p.teamDesignation || 'Player';
+    //         const designationOptions = `
+    //             <option value="Player" ${currentDesignation === 'Player' ? 'selected' : ''}>Player</option>
+    //             <option value="Captain" ${currentDesignation === 'Captain' ? 'selected' : ''}>Captain</option>
+    //             <option value="Vice-Captain" ${currentDesignation === 'Vice-Captain' ? 'selected' : ''}>Vice-Captain</option>
+    //             <option value="Mentor" ${currentDesignation === 'Mentor' ? 'selected' : ''}>Mentor / Manager</option>
+    //         `;
+    //         return `
+    //             <tr class="border-b border-slate-800">
+    //                 <td class="p-3 font-bold text-white">
+    //                     ${p.playerId || 'N/A'} 
+    //                 </td>
+    //                 <td class="p-3 font-bold text-white">
+    //                     ${p.fullName} <span class="text-xs text-slate-400 font-normal">(${p.role})</span>
+    //                 </td>
+    //                 <td class="p-3">
+    //                     <input type="number" id="base-${p._id}" value="${p.basePrice || 500}" class="w-24 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+    //                 </td>
+    //                 <td class="p-3">
+    //                     <select id="auction-status-${p._id}" class="bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+    //                         <option value="Unsold" ${p.auctionStatus === 'Unsold' ? 'selected' : ''}>Unsold</option>
+    //                         <option value="Bidding" ${p.auctionStatus === 'Bidding' ? 'selected' : ''}>Bidding</option>
+    //                         <option value="Sold" ${p.auctionStatus === 'Sold' ? 'selected' : ''}>Sold</option>
+    //                     </select>
+    //                 </td>
+    //                 <td class="p-3">
+    //                     <input type="number" id="sold-${p._id}" value="${p.soldPrice || 0}" class="w-28 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+    //                 </td>
+    //                 <td class="p-3">
+    //                     <select id="team-${p._id}" class="w-32 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+    //                         ${teamOptions}
+    //                     </select>
+    //                 </td>
+    //                 <td class="p-3">
+    //                     <select id="designation-${p._id}" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+    //                         ${designationOptions}
+    //                     </select>
+    //                 </td>
+    //                 <td class="p-3 text-right">
+    //                     <button onclick="saveAuction('${p._id}')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs transition">Save</button>
+    //                 </td>
+    //             </tr>
+    //         `;
+    //     }).join('');
+    // }
 
     // --- MODAL CONTROLS ---
     function openAddModal() {
@@ -1068,7 +1663,6 @@
         showAlert("Registrant deleted.");
         loadAdminData();
     }
-
     async function saveAuction(id) {
         const payload = {
             basePrice: Number(document.getElementById(`base-${id}`).value),
@@ -1077,15 +1671,43 @@
             assignedTeam: document.getElementById(`team-${id}`).value,
             teamDesignation: document.getElementById(`designation-${id}`).value
         };
-        await fetch(`/api/admin/registrant/${id}`, {
+
+        const res = await fetch(`/api/admin/registrant/${id}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
             body: JSON.stringify(payload)
         });
+
+        const data = await res.json();
+        if (!res.ok) {
+            showAlert(data.error || "Failed to save auction details!", "error");
+            return;
+        }
+
         showAlert("Auction details saved successfully!");
         loadAdminData();
         loadPublicData();
     }
+    // async function saveAuction(id) {
+    //     const payload = {
+    //         basePrice: Number(document.getElementById(`base-${id}`).value),
+    //         auctionStatus: document.getElementById(`auction-status-${id}`).value,
+    //         soldPrice: Number(document.getElementById(`sold-${id}`).value),
+    //         assignedTeam: document.getElementById(`team-${id}`).value,
+    //         teamDesignation: document.getElementById(`designation-${id}`).value
+    //     };
+    //     await fetch(`/api/admin/registrant/${id}`, {
+    //         method: 'PUT',
+    //         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    //         body: JSON.stringify(payload)
+    //     });
+    //     showAlert("Auction details saved successfully!");
+    //     loadAdminData();
+    //     loadPublicData();
+    // }
 
     // --- NOTICES, COMMITTEE & MATCHES CREATION ---
     async function handleCreateNotice(e) {

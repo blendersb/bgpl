@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BGPL 2027 - Live Auction OBS Overlay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold: #fbbf24;
+      --text-main: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: transparent;
+      font-family: 'Outfit', sans-serif;
+      color: var(--text-main);
+      user-select: none;
+    }
+
+    .overlay-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ==================== LARGE SOLD SHOWCASE CARD ==================== */
+    .sold-showcase-backdrop {
+      position: absolute;
+      top: 4%;
+      left: 50%;
+      width: min(1360px, 90vw);
+      bottom: 175px;
+      transform: translateX(-50%) translateY(36px) scale(0.94);
+      border-radius: 26px;
+      overflow: hidden;
+      border: 2px solid rgba(167, 139, 250, 0.5);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.82), inset 0 0 60px rgba(88, 28, 135, 0.45);
+      background:
+        radial-gradient(circle at 50% 25%, rgba(56, 189, 248, 0.24), transparent 55%),
+        radial-gradient(circle at 50% 85%, rgba(16, 185, 129, 0.24), transparent 60%),
+        linear-gradient(180deg, rgba(16, 12, 42, 0.94) 0%, rgba(10, 8, 28, 0.98) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 36px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 10;
+    }
+
+    .sold-showcase-backdrop.active {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    .sold-showcase-backdrop::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.025) 0px,
+        rgba(255, 255, 255, 0.025) 2px,
+        transparent 2px,
+        transparent 54px
+      );
+      pointer-events: none;
+    }
+
+    .sold-photo-frame {
+      position: relative;
+      width: clamp(190px, 23vh, 260px);
+      height: clamp(190px, 23vh, 260px);
+      border-radius: 22px;
+      padding: 6px;
+      background: linear-gradient(135deg, #38bdf8, #a855f7, #10b981);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+      margin-bottom: 14px;
+    }
+
+    .sold-photo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 17px;
+      background: #1e1b4b;
+      display: block;
+    }
+
+    /* Tilted SOLD stamp on large card */
+    .sold-stamp-card {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-13deg) scale(0.6);
+      background: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
+      border: 3px solid #86efac;
+      border-radius: 14px;
+      padding: 10px 26px;
+      text-align: center;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.75), 0 0 28px rgba(34, 197, 94, 0.55);
+      opacity: 0;
+      transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) 0.14s, opacity 0.25s ease 0.14s;
+      z-index: 4;
+      white-space: nowrap;
+    }
+
+    .sold-showcase-backdrop.active .sold-stamp-card {
+      opacity: 1;
+      transform: translate(-50%, -50%) rotate(-13deg) scale(1);
+    }
+
+    .sold-stamp-card .stamp-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 46px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      line-height: 1;
+      color: #ffffff;
+      text-shadow: 0 3px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    .sold-stamp-card .stamp-sub {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: #fef08a;
+      margin-top: 4px;
+    }
+
+    .role-pill {
+      display: inline-block;
+      padding: 5px 22px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #2563eb, #7c3aed);
+      border: 1.5px solid rgba(196, 181, 253, 0.6);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      box-shadow: 0 6px 18px rgba(79, 70, 229, 0.45);
+      margin-bottom: 8px;
+    }
+
+    .sold-player-name {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: clamp(34px, 4.8vh, 54px);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      line-height: 1.08;
+      text-align: center;
+      text-shadow: 0 5px 18px rgba(0, 0, 0, 0.7);
+      margin-bottom: 10px;
+    }
+
+    .sold-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .meta-location {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #e2e8f0;
+    }
+
+    .meta-sub-pill {
+      padding: 5px 18px;
+      border-radius: 999px;
+      background: rgba(88, 28, 135, 0.75);
+      border: 1px solid rgba(216, 180, 254, 0.45);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #f3e8ff;
+    }
+
+    .sold-summary-bar {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      border-radius: 16px;
+      padding: 10px 26px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    .sold-team-chip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sold-team-chip img {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #34d399;
+      background: #064e3b;
+    }
+
+    .sold-team-name {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: #6ee7b7;
+      text-transform: uppercase;
+    }
+
+    .sold-divider {
+      width: 2px;
+      height: 32px;
+      background: rgba(148, 163, 184, 0.35);
+    }
+
+    .sold-price-tag {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    /* ==================== LOWER-THIRD LIVE AUCTION BAR ==================== */
+    .lower-third-wrapper {
+      position: absolute;
+      left: 50%;
+      bottom: 32px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      max-width: 96vw;
+      z-index: 20;
+      filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.72));
+      transition: transform 0.35s ease, opacity 0.35s ease;
+    }
+
+    .lower-third-wrapper.hidden {
+      opacity: 0;
+      transform: translate(-50%, 30px);
+      pointer-events: none;
+    }
+
+    .avatar-ring-wrap {
+      position: relative;
+      width: 148px;
+      height: 148px;
+      border-radius: 50%;
+      padding: 7px;
+      background: conic-gradient(from 0deg, #38bdf8, #a855f7, #ec4899, #10b981, #38bdf8);
+      flex-shrink: 0;
+      z-index: 5;
+      margin-right: -22px;
+    }
+
+    .avatar-ring-wrap img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #1e293b;
+      border: 3px solid #090d16;
+      display: block;
+    }
+
+    .lower-sold-stamp {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-14deg) scale(0);
+      background: linear-gradient(180deg, #16a34a, #15803d);
+      border: 2.5px solid #bbf7d0;
+      border-radius: 9px;
+      padding: 4px 12px;
+      text-align: center;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.75);
+      opacity: 0;
+      transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .overlay-stage.is-sold .lower-sold-stamp {
+      opacity: 1;
+      transform: translate(-50%, -50%) rotate(-14deg) scale(1);
+    }
+
+    .lower-sold-stamp .mini-sold {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      line-height: 1;
+      color: #fff;
+    }
+
+    .lower-sold-stamp .mini-sub {
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: #fef08a;
+      text-transform: uppercase;
+      margin-top: 2px;
+      max-width: 112px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .ticker-segments {
+      display: flex;
+      align-items: stretch;
+      height: 104px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      background: #0f172a;
+    }
+
+    .seg-player {
+      background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
+      padding: 0 26px 0 36px;
+      min-width: 260px;
+      max-width: 370px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border-right: 2px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .seg-player-name {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 25px;
+      font-weight: 700;
+      text-transform: uppercase;
+      line-height: 1.08;
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .seg-player-role {
+      margin-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: #e0f2fe;
+    }
+
+    .seg-bid {
+      background: #090d16;
+      min-width: 265px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .seg-bid-header {
+      position: relative;
+      background: linear-gradient(90deg, #991b1b 0%, #dc2626 55%, #991b1b 100%);
+      text-align: center;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 5px 16px;
+      color: #fff;
+    }
+
+    .coin-badge {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #fef08a, #f59e0b 65%, #b45309);
+      border: 2px solid #fffbeb;
+      color: #451a03;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .seg-bid-amount-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 20px;
+    }
+
+    .seg-bid-amount {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--gold);
+      text-shadow: 0 0 18px rgba(251, 191, 36, 0.35);
+      transition: transform 0.2s ease, color 0.2s ease;
+    }
+
+    .seg-bid-amount.bump {
+      transform: scale(1.12);
+      color: #ffffff;
+    }
+
+    .seg-team {
+      position: relative;
+      background: linear-gradient(135deg, #065f46 0%, #059669 65%, #047857 100%);
+      min-width: 320px;
+      max-width: 430px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-left: 2px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .seg-team-header {
+      position: relative;
+      background: linear-gradient(90deg, #047857, #10b981, #047857);
+      text-align: center;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 5px 16px;
+      color: #ecfdf5;
+    }
+
+    .crown-icon {
+      position: absolute;
+      left: 50%;
+      top: -15px;
+      transform: translateX(-50%);
+      font-size: 20px;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+    }
+
+    .seg-team-body {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 6px 16px 6px 20px;
+    }
+
+    .seg-team-name {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      text-transform: uppercase;
+      line-height: 1.08;
+      color: #ffffff;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .team-logo-circle {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 2px solid #fde047;
+      background: #022c22;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .team-logo-circle img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* ==================== OPTIONAL PREVIEW / TEST DOCK (?controls=1) ==================== */
+    .test-dock {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 340px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 16px;
+      padding: 14px;
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    .test-dock.visible {
+      display: flex;
+    }
+
+    .test-dock h4 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+
+    .test-dock .row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .test-dock input {
+      flex: 1;
+      background: #020617;
+      color: #fff;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+
+    .test-dock button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-weight: 800;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .btn-bid { background: #0284c7; color: #fff; flex: 1; }
+    .btn-sold { background: #16a34a; color: #fff; flex: 1; }
+    .btn-reset { background: #475569; color: #fff; }
+  </style>
+</head>
+<body>
+  <div id="stage" class="overlay-stage">
+    <!-- LARGE CARD SHOWN WHEN SOLD -->
+    <div id="soldShowcase" class="sold-showcase-backdrop">
+      <div class="sold-photo-frame">
+        <img id="cardPlayerPhoto" src="" alt="Player Photo" />
+        <div class="sold-stamp-card">
+          <div class="stamp-title">SOLD</div>
+          <div id="cardSoldSub" class="stamp-sub">TEAM NAME • ₹1,000</div>
+        </div>
+      </div>
+
+      <div id="cardRole" class="role-pill">ALL-ROUNDER</div>
+      <div id="cardPlayerName" class="sold-player-name">PLAYER NAME</div>
+
+      <div class="sold-meta-row">
+        <div id="cardLocation" class="meta-location">📍 VILLAGE / CITY</div>
+        <div id="cardSubInfo" class="meta-sub-pill">CATEGORY • STYLE</div>
+      </div>
+
+      <div class="sold-summary-bar">
+        <div class="sold-team-chip">
+          <img id="cardTeamLogo" src="" alt="Team Logo" />
+          <div>
+            <div style="font-size:10px; text-transform:uppercase; letter-spacing:1.2px; color:#94a3b8;">Sold To</div>
+            <div id="cardTeamName" class="sold-team-name">LEADING TEAM</div>
+          </div>
+        </div>
+        <div class="sold-divider"></div>
+        <div>
+          <div style="font-size:10px; text-transform:uppercase; letter-spacing:1.2px; color:#94a3b8;">Final Price</div>
+          <div id="cardSoldPrice" class="sold-price-tag">₹1,000</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIVE LOWER-THIRD AUCTION BAR -->
+    <div id="lowerThird" class="lower-third-wrapper">
+      <div class="avatar-ring-wrap">
+        <img id="barPlayerPhoto" src="" alt="Player Avatar" />
+        <div class="lower-sold-stamp">
+          <div class="mini-sold">SOLD</div>
+          <div id="barSoldSub" class="mini-sub">TEAM • ₹1,000</div>
+        </div>
+      </div>
+
+      <div class="ticker-segments">
+        <div class="seg-player">
+          <div id="barPlayerName" class="seg-player-name">BGPL 2027 AUCTION</div>
+          <div id="barPlayerRole" class="seg-player-role">⚡ WAITING FOR NEXT PLAYER</div>
+        </div>
+
+        <div class="seg-bid">
+          <div class="seg-bid-header">
+            <span id="bidHeaderLabel">CURRENT BID</span>
+            <span class="coin-badge">₹</span>
+          </div>
+          <div class="seg-bid-amount-wrap">
+            <div id="barBidAmount" class="seg-bid-amount">₹500</div>
+          </div>
+        </div>
+
+        <div class="seg-team">
+          <div class="seg-team-header">
+            <span class="crown-icon">👑</span>
+            <span id="teamHeaderLabel">LEADING TEAM</span>
+          </div>
+          <div class="seg-team-body">
+            <div id="barTeamName" class="seg-team-name">AWAITING BID</div>
+            <div class="team-logo-circle">
+              <img id="barTeamLogo" src="" alt="Team Logo" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add ?controls=1 to URL to test live updates in browser -->
+  <div id="testDock" class="test-dock">
+    <h4>Overlay Live Tester</h4>
+    <div class="row">
+      <input id="inpName" placeholder="Player Name" value="ARINDAM SHIT" />
+      <input id="inpCategory" placeholder="Category" value="ALL-ROUNDER" />
+    </div>
+    <div class="row">
+      <input id="inpBid" type="number" placeholder="Bid ₹" value="1000" />
+      <input id="inpTeam" placeholder="Team Name" value="NETWORK MOBILE & ELECTRONICS" />
+    </div>
+    <div class="row">
+      <input id="inpAddress" placeholder="Address / Village" value="KUIKOTA" />
+      <input id="inpStyle" placeholder="Style" value="RIGHT-HANDED" />
+    </div>
+    <div class="row">
+      <button class="btn-bid" onclick="triggerLiveBid()">Live Bid</button>
+      <button class="btn-sold" onclick="triggerSold()">Mark SOLD</button>
+      <button class="btn-reset" onclick="triggerIdle()">Reset</button>
+    </div>
+  </div>
+
+  <script>
+    const CONFIG = {
+      POLL_URL: '/api/auction/live',
+      POLL_INTERVAL_MS: 1000,
+      FALLBACK_AVATAR: 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300"><rect width="300" height="300" fill="#1e293b"/><circle cx="150" cy="115" r="55" fill="#475569"/><ellipse cx="150" cy="245" rx="95" ry="65" fill="#475569"/></svg>`),
+      FALLBACK_LOGO: 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" rx="60" fill="#065f46"/><text x="60" y="70" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="30" fill="#fde047">BGPL</text></svg>`)
+    };
+
+    const els = {
+      stage: document.getElementById('stage'),
+      soldShowcase: document.getElementById('soldShowcase'),
+      lowerThird: document.getElementById('lowerThird'),
+      cardPlayerPhoto: document.getElementById('cardPlayerPhoto'),
+      cardSoldSub: document.getElementById('cardSoldSub'),
+      cardRole: document.getElementById('cardRole'),
+      cardPlayerName: document.getElementById('cardPlayerName'),
+      cardLocation: document.getElementById('cardLocation'),
+      cardSubInfo: document.getElementById('cardSubInfo'),
+      cardTeamLogo: document.getElementById('cardTeamLogo'),
+      cardTeamName: document.getElementById('cardTeamName'),
+      cardSoldPrice: document.getElementById('cardSoldPrice'),
+      barPlayerPhoto: document.getElementById('barPlayerPhoto'),
+      barSoldSub: document.getElementById('barSoldSub'),
+      barPlayerName: document.getElementById('barPlayerName'),
+      barPlayerRole: document.getElementById('barPlayerRole'),
+      bidHeaderLabel: document.getElementById('bidHeaderLabel'),
+      barBidAmount: document.getElementById('barBidAmount'),
+      teamHeaderLabel: document.getElementById('teamHeaderLabel'),
+      barTeamName: document.getElementById('barTeamName'),
+      barTeamLogo: document.getElementById('barTeamLogo')
+    };
+
+    let lastBidValue = null;
+    let isManualPreview = false;
+
+    function formatINR(amount) {
+      const num = Number(amount) || 0;
+      return '₹' + num.toLocaleString('en-IN');
+    }
+
+    function renderAuctionState(state) {
+      if (!state || state.status === 'IDLE') {
+        els.stage.classList.remove('is-sold');
+        els.soldShowcase.classList.remove('active');
+        els.barPlayerPhoto.src = CONFIG.FALLBACK_AVATAR;
+        els.barTeamLogo.src = CONFIG.FALLBACK_LOGO;
+        els.barPlayerName.textContent = 'BGPL 2027 AUCTION';
+        els.barPlayerRole.textContent = '⚡ WAITING FOR NEXT PLAYER';
+        els.bidHeaderLabel.textContent = 'BASE PRICE';
+        els.barBidAmount.textContent = '₹500';
+        els.teamHeaderLabel.textContent = 'LEADING TEAM';
+        els.barTeamName.textContent = 'AWAITING BID';
+        return;
+      }
+
+      const status = (state.status || 'BIDDING').toUpperCase();
+      const player = state.player || {};
+      const team = state.team || {};
+      const bidNum = Number(state.currentBid ?? player.basePrice ?? 0);
+      const formattedBid = formatINR(bidNum);
+
+      const playerName = (player.fullName || 'PLAYER NAME').toUpperCase();
+      const playerCategory = (player.category || 'ALL-ROUNDER').toUpperCase();
+      const addressText = (player.address || '').toUpperCase();
+      const subPillText = [
+        player.playerId ? `ID: ${player.playerId}` : '',
+        player.style || '',
+        player.age ? `AGE ${player.age}` : ''
+      ].filter(Boolean).join(' • ').toUpperCase();
+
+      const teamName = (team.teamName || 'AWAITING BID').toUpperCase();
+      const photoSrc = player.photoUrl || CONFIG.FALLBACK_AVATAR;
+      const logoSrc = team.logoUrl || CONFIG.FALLBACK_LOGO;
+
+      // Update Lower-Third Bar
+      els.barPlayerPhoto.src = photoSrc;
+      els.barPlayerName.textContent = playerName;
+      els.barPlayerRole.textContent = `⚡ ${playerCategory}`;
+      els.barBidAmount.textContent = formattedBid;
+      els.barTeamName.textContent = teamName;
+      els.barTeamLogo.src = logoSrc;
+
+      if (lastBidValue !== null && bidNum !== lastBidValue) {
+        els.barBidAmount.classList.remove('bump');
+        void els.barBidAmount.offsetWidth;
+        els.barBidAmount.classList.add('bump');
+        setTimeout(() => els.barBidAmount.classList.remove('bump'), 240);
+      }
+      lastBidValue = bidNum;
+
+      if (status === 'SOLD') {
+        els.stage.classList.add('is-sold');
+        els.bidHeaderLabel.textContent = 'SOLD PRICE';
+        els.teamHeaderLabel.textContent = 'SOLD TO TEAM';
+
+        const stampSummary = `${teamName} • ${formattedBid}`;
+        els.cardSoldSub.textContent = stampSummary;
+        els.barSoldSub.textContent = stampSummary;
+
+        // Populate Large Sold Showcase Card
+        els.cardPlayerPhoto.src = photoSrc;
+        els.cardRole.textContent = playerCategory;
+        els.cardPlayerName.textContent = playerName;
+        els.cardLocation.textContent = addressText ? `📍 ${addressText}` : '';
+        els.cardSubInfo.textContent = subPillText || playerCategory;
+        els.cardSubInfo.style.display = (subPillText || playerCategory) ? 'inline-block' : 'none';
+        els.cardTeamLogo.src = logoSrc;
+        els.cardTeamName.textContent = teamName;
+        els.cardSoldPrice.textContent = formattedBid;
+
+        els.soldShowcase.classList.add('active');
+      } else {
+        els.stage.classList.remove('is-sold');
+        els.soldShowcase.classList.remove('active');
+        els.bidHeaderLabel.textContent = 'CURRENT BID';
+        els.teamHeaderLabel.textContent = 'LEADING TEAM';
+      }
+    }
+
+    // Safely handle broken image URLs
+    [els.barPlayerPhoto, els.cardPlayerPhoto].forEach(img => {
+      img.onerror = () => { img.src = CONFIG.FALLBACK_AVATAR; };
+    });
+    [els.barTeamLogo, els.cardTeamLogo].forEach(img => {
+      img.onerror = () => { img.src = CONFIG.FALLBACK_LOGO; };
+    });
+
+    async function pollLiveState() {
+      if (!CONFIG.POLL_URL || isManualPreview) return;
+      try {
+        const res = await fetch(CONFIG.POLL_URL, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        renderAuctionState(data);
+      } catch (_) {
+        // Keep current state visible if server is unreachable
+      }
+    }
+
+    // Tester helpers (?controls=1)
+    function getDockPayload(status) {
+      return {
+        status,
+        currentBid: Number(document.getElementById('inpBid').value) || 0,
+        player: {
+          fullName: document.getElementById('inpName').value,
+          category: document.getElementById('inpCategory').value,
+          address: document.getElementById('inpAddress').value,
+          style: document.getElementById('inpStyle').value,
+          photoUrl: CONFIG.FALLBACK_AVATAR
+        },
+        team: {
+          teamName: document.getElementById('inpTeam').value,
+          logoUrl: CONFIG.FALLBACK_LOGO
+        }
+      };
+    }
+
+    function triggerLiveBid() {
+      isManualPreview = true;
+      renderAuctionState(getDockPayload('BIDDING'));
+    }
+    function triggerSold() {
+      isManualPreview = true;
+      renderAuctionState(getDockPayload('SOLD'));
+    }
+    function triggerIdle() {
+      isManualPreview = false;
+      renderAuctionState({ status: 'IDLE' });
+    }
+
+    // Boot immediately so the overlay is never blank
+    renderAuctionState({ status: 'IDLE' });
+
+    if (new URLSearchParams(location.search).get('controls') === '1') {
+      document.getElementById('testDock').classList.add('visible');
+    }
+
+    pollLiveState();
+    setInterval(pollLiveState, CONFIG.POLL_INTERVAL_MS);
+  </script>
+</body>
+</html>
