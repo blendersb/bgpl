@@ -2162,8 +2162,12 @@ function openPlayerModal(id) {
             <span class="font-bold text-white">${player.address || 'N/A'}</span>
         </div>
         <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
-            <span class="text-slate-500">Aadhaar Id:</span> 
+            <span class="text-slate-500">Aadhaar No:</span> 
             <span class="font-bold text-white">${player.aadhaar || 'N/A'}</span>
+        </div>
+        <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+                <span class="text-slate-500">Aadhar Photo:</span> 
+                <span class="font-bold text-white">${player.aadharPhotoUrl?`<a href="${player.aadharPhotoUrl || '#'}" target="_blank" class="text-amber-400 underline ml-1">View Aadhar</a>`:'N/A'}</span>
         </div>
 
         <!-- Show only for Players or Both -->

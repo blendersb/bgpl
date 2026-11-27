@@ -250,6 +250,22 @@
         </div>
     </main>
     <script>
+////////// registration end script //////
+const countDownDate = new Date("Dec 18, 2026 23:59:59").getTime();
+
+    function checkDeadlineAndRedirect() {
+        const now = Date.now();
+        if (now >= countDownDate) {
+            window.location.replace("/"); // Redirects to home page without keeping expired page in history
+        }
+    }
+
+    // Check immediately on page load
+    checkDeadlineAndRedirect();
+
+    // Also check every second in case the user is already on the page when time runs out
+    setInterval(checkDeadlineAndRedirect, 1000);
+
     //     function toggleRoleFields() {
     //     const role = document.getElementById('reg-role').value;
     //     const playerSpec = document.getElementById('player-spec-fields');
@@ -421,13 +437,27 @@
                 body: formData // Browser sets multipart/form-data boundary automatically
             });
 
-            const data = await res.json();
-            res.ok ? showAlert(data.message, false) : showAlert(data.message, true);
+            let data = {};
+            try {
+                data = await res.json();
+            } catch (_) {
+                data = {};
+            }
+
+            const alertMsg = data.message || data.error || (res.ok ? 'Saved successfully!' : `Request failed (${res.status}).`);
+            showAlert(alertMsg, !res.ok);
+
             if (res.ok && !editId) {
                 document.getElementById('registration-form').reset();
+            } else if (res.status === 403) {
+                setTimeout(() => {
+                    window.location.replace('/');
+                }, 2000);
+                return;
             }
         } catch (err) {
             console.error("Submission error:", err);
+            showAlert("Network error while submitting. Please check your connection and try again.", true);
         }
     }
     let tournamentConfig = { playerFee: 500, ownerFee: 2000, bothFee: 2500, upiId: 'bgpl2027@upi', qrCodeUrl: '' };

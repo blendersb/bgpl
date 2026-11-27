@@ -397,8 +397,25 @@ const registrationUploads = upload.fields([
 ]);
 
 // --- 1. INITIAL REGISTRATION ROUTE ---
+const REGISTRATION_DEADLINE = new Date('2026-12-18T23:59:59+05:30').getTime();
+
+function cleanupUploadedFiles(files) {
+    if (!files) return;
+    Object.values(files).flat().forEach(file => {
+        if (file && file.path) {
+            fs.unlink(file.path, () => {});
+        }
+    });
+}
 app.post('/api/register', registrationUploads, async (req, res) => {
     try {
+        // 1. Block registration once the deadline has passed
+        if (Date.now() >= REGISTRATION_DEADLINE) {
+            cleanupUploadedFiles(req.files);
+            return res.status(403).json({
+                error: 'Registration time is over. Submissions for BGPL 2027 are now closed.'
+            });
+        }
         const { fullName, role, age, phone, email, password, aadhaar, category, style, jerseySize, teamName, address, description } = req.body;
 
         if (!fullName || !phone || !aadhaar || !password) {
