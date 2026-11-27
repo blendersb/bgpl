@@ -375,7 +375,10 @@ app.post('/api/register', registrationUploads, async (req, res) => {
         if (!fullName || !phone || !aadhaar || !password) {
             return res.status(400).json({ error: 'Required identity or password fields missing.' });
         }
-
+        const aadharFile = req.files && req.files['aadharPhoto'] && req.files['aadharPhoto'][0];
+        if (!aadharFile) {
+            return res.status(400).json({ error: 'Aadhaar photo is required.' });
+        }
         const existing = await Registrant.findOne({ phone });
         if (existing) {
             return res.status(400).json({ error: 'A registration with this phone number already exists.' });
@@ -390,7 +393,8 @@ app.post('/api/register', registrationUploads, async (req, res) => {
         const maskedAadhaar = `XXXX-XXXX-${lastFour}`;
 
         const photoUrl = req.files && req.files['photo'] ? `/uploads/${req.files['photo'][0].filename}` : '';
-        const aadharPhotoUrl = req.files && req.files['photaadharPhotoo'] ? `/uploads/${req.files['aadharPhoto'][0].filename}` : '';
+        //const aadharPhotoUrl = req.files && req.files['photaadharPhotoo'] ? `/uploads/${req.files['aadharPhoto'][0].filename}` : '';
+        const aadharPhotoUrl = `/uploads/${aadharFile.filename}`;
         const teamLogoUrl = req.files && req.files['teamLogo'] ? `/uploads/${req.files['teamLogo'][0].filename}` : '';
         const paymentScreenshotUrl = req.files && req.files['paymentScreenshot'] ? `/uploads/${req.files['paymentScreenshot'][0].filename}` : '';
 
