@@ -1293,7 +1293,7 @@ function exportAuctionCSV() {
             p.role || '',
             p.phone || '',
             p.email || '',
-            Number(p.basePrice ?? 500),
+            Number(p.basePrice ?? 300),
             p.auctionStatus || 'Unsold',
             Number(p.soldPrice ?? 0),
             p.assignedTeam || 'None',
@@ -1483,7 +1483,7 @@ function exportAuctionCSV() {
         const feeAmountEl = document.getElementById('fee-amount');
         //const upiDeeplink = document.getElementById('upi-deeplink');
 
-        let currentFee = 500;
+        let currentFee = 200;
         if (role === 'Player') {
             playerSpec.classList.remove('hidden');
             //photoGroup.classList.remove('hidden');
@@ -2026,9 +2026,9 @@ function exportAuctionCSV() {
         const res = await fetch('/api/public/config');
         const data = await res.json();
         if (data) {
-            document.getElementById('admin-player-fee').value = data.playerFee || 500;
+            document.getElementById('admin-player-fee').value = data.playerFee || 200;
                     document.getElementById('admin-owner-fee').value = data.ownerFee || 2000;
-                    document.getElementById('admin-both-fee').value = data.bothFee || 2500;
+                    document.getElementById('admin-both-fee').value = data.bothFee || 2200;
                     document.getElementById('admin-upi-id').value = data.upiId || 'bgpl2027@upi';
                 }
     }

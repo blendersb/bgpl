@@ -359,7 +359,7 @@ function openPlayerModal(player) {
                     <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Jersey Size:</span> <span class="font-bold text-white">${player.jerseySize || 'N/A'}</span></div>
                     <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Team:</span> <span class="font-bold text-white">${player.assignedTeam || 'N/A'}</span></div>
                     <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Designation:</span> <span class="font-bold text-white">${player.teamDesignation || 'N/A'}</span></div>
-                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Auction Status:</span> <span class="font-bold text-emerald-400">${player.auctionStatus || 'Unsold'} (₹${player.soldPrice || 500})</span></div>
+                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Auction Status:</span> <span class="font-bold text-emerald-400">${player.auctionStatus || 'Unsold'} (₹${player.soldPrice || 300})</span></div>
                     <div class="bg-slate-950/40 p-2.5 rounded-lg space-y-1">
                         <span class="text-slate-500 block">Bio / Description:</span>
                         <p class="text-slate-300 italic">${player.description || 'No description provided.'}</p>
@@ -446,7 +446,7 @@ function openTeamModal(data) {
                                     </span>
                                 </td>
                                 <td class="p-3 text-slate-400">${player.battingStyle || 'Right-Handed'}</td>
-                                <td class="p-3 text-right font-black text-emerald-400">₹${player.soldPrice || 500}</td>
+                                <td class="p-3 text-right font-black text-emerald-400">₹${player.soldPrice || 300}</td>
                             </tr>
                         `).join('') : `<tr><td colspan="4" class="p-4 text-center text-slate-500">No players assigned to this team yet.</td></tr>`}
                     </tbody>

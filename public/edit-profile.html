@@ -356,7 +356,7 @@
             const paymentWrapper = document.getElementById('edit-payment-upload-wrapper');
             const feeAmountEl = document.getElementById('fee-amount');
             const upiDeeplink = document.getElementById('upi-deeplink');
-            let currentFee = 500;
+            let currentFee = 200;
             if (role === 'Player') {
                 playerSpec.classList.remove('hidden');
                 ownerSpec.classList.add('hidden');
@@ -558,7 +558,7 @@
     
 
         // Fetch config on load
-        let tournamentConfig = { playerFee: 500, ownerFee: 2000, bothFee: 2500, upiId: 'bgpl2027@upi', qrCodeUrl: '' };
+        let tournamentConfig = { playerFee: 200, ownerFee: 2000, bothFee: 2200, upiId: 'bgpl2027@upi', qrCodeUrl: '' };
 
         fetch('/api/public/config')
             .then(res => res.json())

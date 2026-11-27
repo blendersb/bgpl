@@ -113,7 +113,7 @@ async function seedDefaultContent() {
             await Rule.insertMany([
                 { ruleNumber: 1, title: "Player Verification", description: "All registered players must submit identity details for verification before the live auction phase." },
                 { ruleNumber: 2, title: "Umpire Decision", description: "Umpires' decisions on the field are final and binding. Unsportsmanlike conduct leads to penalties." },
-                { ruleNumber: 3, title: "Auction & Base Price", description: "Base price for approved players starts at ₹500. Franchise owners must stay within purse limits." },
+                { ruleNumber: 3, title: "Auction & Base Price", description: "Base price for approved players starts at ₹300. Franchise owners must stay within purse limits." },
                 { ruleNumber: 4, title: "Match Timings", description: "Teams must report 30 minutes prior to scheduled match timings. Strict adherence to time is mandatory." }
             ]);
         }
@@ -121,9 +121,9 @@ async function seedDefaultContent() {
         if (!feesCount) {
             await FeeConfig.create({
                 key: 'tournament_settings',
-                playerFee: 500,
+                playerFee: 200,
                 ownerFee: 2000,
-                bothFee: 2500,
+                bothFee: 2200,
                 upiId: 'bgpl2027@upi',
                 qrCodeUrl: '/uploads/qr-default.png'
             });
@@ -174,7 +174,7 @@ const registrantSchema = new mongoose.Schema({
     status: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Pending' },
     auctionStatus: { type: String, enum: ['Unsold', 'Bidding', 'Sold'], default: 'Unsold' },
     category: { type: String, enum: ['Batsman', 'Bowler', 'All-Rounder','Wicket-Keeper','Wicket-Keeper + Batsman'], default: 'All-Rounder' },
-    basePrice: { type: Number, default: 500 },
+    basePrice: { type: Number, default: 300 },
     soldPrice: { type: Number, default: 0 },
     teamName: { type: String, default: '' },
     assignedTeam: { type: String, default: '' },
@@ -267,9 +267,9 @@ const aboutSchema = new mongoose.Schema({
 });
 const feesSchema = new mongoose.Schema({
     key: { type: String, default: 'tournament_settings', unique: true },
-    playerFee: { type: Number, default: 500 },
+    playerFee: { type: Number, default: 200 },
     ownerFee: { type: Number, default: 2000 },
-    bothFee: { type: Number, default: 2500 },
+    bothFee: { type: Number, default: 2200 },
     upiId: { type: String, default: 'bgpl2027@upi' },
     qrCodeUrl: { type: String, default: '/uploads/qr-default.png' }
 });
@@ -404,7 +404,10 @@ app.post('/api/register', registrationUploads, async (req, res) => {
         if (!fullName || !phone || !aadhaar || !password) {
             return res.status(400).json({ error: 'Required identity or password fields missing.' });
         }
-
+        const aadharFile = req.files && req.files['aadharPhoto'] && req.files['aadharPhoto'][0];
+        if (!aadharFile) {
+            return res.status(400).json({ error: 'Aadhaar photo is required.' });
+        }
         const existing = await Registrant.findOne({ phone });
         if (existing) {
             return res.status(400).json({ error: 'A registration with this phone number already exists.' });
@@ -419,7 +422,8 @@ app.post('/api/register', registrationUploads, async (req, res) => {
         const maskedAadhaar = `XXXX-XXXX-${lastFour}`;
 
         const photoUrl = req.files && req.files['photo'] ? `/uploads/${req.files['photo'][0].filename}` : '';
-        const aadharPhotoUrl = req.files && req.files['photaadharPhotoo'] ? `/uploads/${req.files['aadharPhoto'][0].filename}` : '';
+        //const aadharPhotoUrl = req.files && req.files['photaadharPhotoo'] ? `/uploads/${req.files['aadharPhoto'][0].filename}` : '';
+        const aadharPhotoUrl = `/uploads/${aadharFile.filename}`;
         const teamLogoUrl = req.files && req.files['teamLogo'] ? `/uploads/${req.files['teamLogo'][0].filename}` : '';
         const paymentScreenshotUrl = req.files && req.files['paymentScreenshot'] ? `/uploads/${req.files['paymentScreenshot'][0].filename}` : '';
 
@@ -590,7 +594,7 @@ app.post('/api/profile/request-edit', async (req, res) => {
 app.get('/api/public/config', async (req, res) => {
     try {
         const config = await FeeConfig.findOne({ key: 'tournament_settings' }) || {
-            playerFee: 500, ownerFee: 2000, bothFee: 2500, upiId: 'bgpl2027@upi', qrCodeUrl: ''
+            playerFee: 200, ownerFee: 2000, bothFee: 2200, upiId: 'bgpl2027@upi', qrCodeUrl: ''
         };
         res.json(config);
     } catch (err) {
