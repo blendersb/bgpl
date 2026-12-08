@@ -381,7 +381,16 @@ app.get('/api/public/dataall', async (req, res) => {
             ];
 
         }
-        const approvedPlayers = await Registrant.find(query).select('-__v');
+        let approvedPlayers = await Registrant.find(query).select('-__v').lean();;
+        approvedPlayers = approvedPlayers.map((player) => {
+        const walletBalance = typeof player.walletBalance === 'number' ? player.walletBalance : 0;
+        const spent = (walletBalance!==0) ? Math.max(0, 20000 - walletBalance) : 0;
+
+        return {
+            ...player,
+            spent,
+        };
+        });
         res.json({ notices, matches, prizes, committee, slides, players: approvedPlayers, rules, about });
     } catch (err) {
         res.status(500).json({ error: 'Could not fetch tournament data.' });
