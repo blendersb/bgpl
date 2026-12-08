@@ -757,6 +757,26 @@
     .btn-bid { background: #0284c7; color: #fff; flex: 1; }
     .btn-sold { background: #16a34a; color: #fff; flex: 1; }
     .btn-reset { background: #475569; color: #fff; }
+
+    /* //////////// unsold //////// */
+    .overlay-stage.is-unsold .lower-sold-stamp {
+      opacity: 1;
+      transform: translate(-50%, -50%) rotate(-14deg) scale(1);
+      background: linear-gradient(180deg, #dc2626, #991b1b);
+      border-color: #fca5a5;
+    }
+
+    .overlay-stage.is-unsold .sold-stamp-card {
+      background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+      border-color: #fca5a5;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.75), 0 0 24px rgba(239, 68, 68, 0.55);
+    }
+
+    .overlay-stage.is-unsold .sold-summary-bar {
+      display: none;
+    }
+
+
   </style>
 </head>
 <body>
@@ -912,6 +932,25 @@
 
     let lastBidValue = null;
     let isManualPreview = false;
+    let lastSoldKey = null;
+    let isPolling = false;
+
+    function clearSoldModal() {
+      els.stage.classList.remove('is-sold', 'is-unsold');
+      els.soldShowcase.classList.remove('active');
+      els.cardPlayerPhoto.src = CONFIG.FALLBACK_AVATAR;
+      els.cardTeamLogo.src = CONFIG.FALLBACK_LOGO;
+      els.cardPlayerId.textContent = '';
+      els.cardRole.textContent = '';
+      els.cardPlayerName.textContent = '';
+      els.cardLocation.textContent = '';
+      els.cardSubInfo.textContent = '';
+      els.cardTeamName.textContent = '';
+      els.cardSoldPrice.textContent = '';
+      els.cardSoldSub.textContent = '';
+      lastSoldKey = null;
+    }
+
 
     // Smoothly scale lower-third bar to fit narrow/small screens without clipping
     function updateViewportScale() {
@@ -983,30 +1022,50 @@
       }
       lastBidValue = bidNum;
 
-      if (status === 'SOLD') {
-        els.stage.classList.add('is-sold');
-        els.bidHeaderLabel.textContent = 'SOLD PRICE';
-        els.teamHeaderLabel.textContent = 'SOLD TO TEAM';
+      if (status === 'SOLD' || status === 'UNSOLD') {
+        const isUnsold = status === 'UNSOLD';
+        const soldKey = `${status}|${rawId}|${playerName}|${teamName}|${bidNum}`;
 
-        const stampSummary = `${teamName} • ${formattedBid}`;
-        els.cardSoldSub.textContent = stampSummary;
-        els.barSoldSub.textContent = stampSummary;
+        els.stage.classList.toggle('is-sold', !isUnsold);
+        els.stage.classList.toggle('is-unsold', isUnsold);
 
-        els.cardPlayerPhoto.src = photoSrc;
-        els.cardPlayerId.textContent = `⚡ ${idDisplay}`;
-        els.cardRole.textContent = playerCategory;
-        els.cardPlayerName.textContent = playerName;
-        els.cardLocation.textContent = addressText ? `📍 ${addressText}` : '';
-        els.cardSubInfo.textContent = subPillText || playerCategory;
-        els.cardSubInfo.style.display = (subPillText || playerCategory) ? 'inline-block' : 'none';
-        els.cardTeamLogo.src = logoSrc;
-        els.cardTeamName.textContent = teamName;
-        els.cardSoldPrice.textContent = formattedBid;
+        els.bidHeaderLabel.textContent = isUnsold ? 'BASE PRICE' : 'SOLD PRICE';
+        els.teamHeaderLabel.textContent = isUnsold ? 'STATUS' : 'SOLD TO TEAM';
+        if (isUnsold) {
+          els.barTeamName.textContent = 'UNSOLD';
+        }
 
-        els.soldShowcase.classList.add('active');
+        if (soldKey !== lastSoldKey) {
+          lastSoldKey = soldKey;
+
+          els.soldShowcase.classList.remove('active');
+          void els.soldShowcase.offsetWidth;
+
+          const stampTitle = isUnsold ? 'UNSOLD' : 'SOLD';
+          const stampSummary = isUnsold
+            ? `BASE PRICE • ${formattedBid}`
+            : `${teamName} • ${formattedBid}`;
+
+          document.querySelector('.sold-stamp-card .stamp-title').textContent = stampTitle;
+          document.querySelector('.lower-sold-stamp .mini-sold').textContent = stampTitle;
+          els.cardSoldSub.textContent = stampSummary;
+          els.barSoldSub.textContent = stampSummary;
+
+          els.cardPlayerPhoto.src = photoSrc;
+          els.cardPlayerId.textContent = `⚡ ${idDisplay}`;
+          els.cardRole.textContent = playerCategory;
+          els.cardPlayerName.textContent = playerName;
+          els.cardLocation.textContent = addressText ? `📍 ${addressText}` : '';
+          els.cardSubInfo.textContent = subPillText || playerCategory;
+          els.cardSubInfo.style.display = (subPillText || playerCategory) ? 'inline-block' : 'none';
+          els.cardTeamLogo.src = logoSrc;
+          els.cardTeamName.textContent = teamName;
+          els.cardSoldPrice.textContent = formattedBid;
+
+          els.soldShowcase.classList.add('active');
+        }
       } else {
-        els.stage.classList.remove('is-sold');
-        els.soldShowcase.classList.remove('active');
+        clearSoldModal();
         els.bidHeaderLabel.textContent = 'CURRENT BID';
         els.teamHeaderLabel.textContent = 'LEADING TEAM';
       }

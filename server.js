@@ -187,6 +187,8 @@ const registrantSchema = new mongoose.Schema({
     paymentVerified: { type: Boolean, default: false },
     style : { type: String, enum: ['Right-Handed', 'Left-Handed'], default: 'Right-Handed' },
     jerseySize : { type: String, enum: ['S', 'M', 'L', 'XL','XXL'], default: 'M' },
+    soldAt: { type: Date, default: null },
+    statusChangedAt: { type: Date, default: null },
     // pendingEdit: {
     //     fullName: { type: String },
     //     photoUrl: { type: String },
@@ -747,6 +749,7 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
 
         // New charge applies ONLY if next status is 'Sold' with a team and price > 0
         const nextIsSold = nextStatus === 'Sold';
+        const nextIsUnsold = nextStatus === 'Unsold';
         const hasNextCharge = nextIsSold && Boolean(nextTeam) && nextSoldPrice > 0;
 
         const prevOwner = hasPrevCharge ? await findTeamOwnerByName(prevTeam) : null;
@@ -774,30 +777,34 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
 
         // Apply wallet adjustments
         if (sameOwner) {
-            // Same team owner: net delta = nextSoldPrice - prevPrice
             const netDelta = nextSoldPrice - prevPrice;
             nextOwner.walletBalance = toNum(nextOwner.walletBalance) - netDelta;
             await nextOwner.save();
         } else {
-            // Refund previous team owner if they had a charge
             if (prevOwner) {
                 prevOwner.walletBalance = toNum(prevOwner.walletBalance) + prevPrice;
                 await prevOwner.save();
             }
 
-            // Deduct from new team owner if sold
             if (hasNextCharge && nextOwner) {
                 nextOwner.walletBalance = toNum(nextOwner.walletBalance) - nextSoldPrice;
                 await nextOwner.save();
             }
         }
 
+        const isLiveStatus = ['Bidding', 'Sold', 'Unsold'].includes(nextStatus);
+        const now = new Date();
+
         // Normalize saved fields
         const updatePayload = {
             ...req.body,
             auctionStatus: nextStatus,
             soldPrice: nextIsSold ? nextSoldPrice : 0,
-            assignedTeam: nextIsSold ? nextTeam : (req.body.assignedTeam !== undefined ? nextTeam : targetPlayer.assignedTeam)
+            assignedTeam: nextIsSold
+                ? nextTeam
+                : (nextIsUnsold ? '' : (req.body.assignedTeam !== undefined ? nextTeam : targetPlayer.assignedTeam)),
+            soldAt: nextIsSold ? now : null,
+            statusChangedAt: isLiveStatus ? now : null
         };
 
         const updated = await Registrant.findByIdAndUpdate(req.params.id, updatePayload, { new: true });
@@ -1114,14 +1121,17 @@ app.post('/api/admin/config', verifyAdminJwt, upload.single('qrCodeFile'), async
 
 // Public Live Auction State for OBS Overlay
 app.get('/api/auction/live', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
     try {
         // 1. Prioritize whoever is actively in 'Bidding'
-        let activePlayer = await Registrant.findOne({ auctionStatus: 'Bidding' }).sort({ updatedAt: -1, createdAt: -1 });
+        // let activePlayer = await Registrant.findOne({ auctionStatus: 'Bidding' })
+        //     .sort({ updatedAt: -1, createdAt: -1 });
 
-        // 2. Otherwise show the most recently 'Sold' player
-        if (!activePlayer) {
-            activePlayer = await Registrant.findOne({ auctionStatus: 'Sold' }).sort({ updatedAt: -1, createdAt: -1 });
-        }
+        // 2. Otherwise show the most recently 'Sold' or 'Unsold' player
+        const activePlayer = await Registrant.findOne({
+            auctionStatus: { $in: ['Bidding', 'Sold', 'Unsold'] },
+            statusChangedAt: { $ne: null }
+        }).sort({ statusChangedAt: -1 });
 
         if (!activePlayer) {
             return res.json({ status: 'IDLE' });
@@ -1131,9 +1141,10 @@ app.get('/api/auction/live', async (req, res) => {
         let teamLogoUrl = '';
         const targetTeam = (activePlayer.assignedTeam || '').trim();
         if (targetTeam) {
+            const escapedTeam = targetTeam.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const teamOwner = await Registrant.findOne({
                 role: { $in: ['Team Owner', 'Both'] },
-                teamName: { $regex: new RegExp(`^${targetTeam}$`, 'i') }
+                teamName: { $regex: new RegExp(`^${escapedTeam}$`, 'i') }
             }).select('teamLogoUrl teamName');
             if (teamOwner) {
                 teamLogoUrl = teamOwner.teamLogoUrl || '';
@@ -1141,7 +1152,7 @@ app.get('/api/auction/live', async (req, res) => {
         }
 
         res.json({
-            status: activePlayer.auctionStatus.toUpperCase(), // 'BIDDING' or 'SOLD'
+            status: (activePlayer.auctionStatus || 'IDLE').toUpperCase(), // 'BIDDING', 'SOLD', or 'UNSOLD'
             currentBid: activePlayer.soldPrice > 0 ? activePlayer.soldPrice : activePlayer.basePrice,
             player: {
                 playerId: activePlayer.playerId || '',
