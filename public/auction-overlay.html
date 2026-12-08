@@ -820,6 +820,7 @@
           </div>
           <div id="barPlayerName" class="seg-player-name">BGPL 2027 AUCTION</div>
           <div id="barPlayerRole" class="seg-player-role">⚡ WAITING FOR NEXT PLAYER</div>
+          <div id="barPlayerAddress" class="seg-player-role">📍 WAITING FOR NEXT PLAYER ADDRESS</div>
         </div>
 
         <div class="seg-bid">
@@ -901,6 +902,7 @@
       barPlayerId: document.getElementById('barPlayerId'),
       barPlayerName: document.getElementById('barPlayerName'),
       barPlayerRole: document.getElementById('barPlayerRole'),
+      barPlayerAddress: document.getElementById('barPlayerAddress'),
       bidHeaderLabel: document.getElementById('bidHeaderLabel'),
       barBidAmount: document.getElementById('barBidAmount'),
       teamHeaderLabel: document.getElementById('teamHeaderLabel'),
@@ -935,6 +937,7 @@
         els.barPlayerId.textContent = 'ID: ---';
         els.barPlayerName.textContent = 'BGPL 2027 AUCTION';
         els.barPlayerRole.textContent = '⚡ WAITING FOR NEXT PLAYER';
+        els.barPlayerAddress.textContent = '📍 WAITING FOR NEXT PLAYER ADDRESS';
         els.bidHeaderLabel.textContent = 'BASE PRICE';
         els.barBidAmount.textContent = '₹300';
         els.teamHeaderLabel.textContent = 'LEADING TEAM';
@@ -967,6 +970,7 @@
       els.barPlayerId.textContent = idDisplay;
       els.barPlayerName.textContent = playerName;
       els.barPlayerRole.textContent = `⚡ ${playerCategory}`;
+      els.barPlayerAddress.textContent = addressText ? `📍 ${addressText}` : '';
       els.barBidAmount.textContent = formattedBid;
       els.barTeamName.textContent = teamName;
       els.barTeamLogo.src = logoSrc;
