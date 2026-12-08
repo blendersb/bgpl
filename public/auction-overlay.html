@@ -189,8 +189,8 @@
 
     .sold-photo-frame {
       position: relative;
-      width: clamp(110px, 21vh, 250px);
-      height: clamp(110px, 21vh, 250px);
+      width: clamp(110px, 51vh, 250px);
+      height: clamp(110px, 51vh, 250px);
       aspect-ratio: 1 / 1;
       border-radius: clamp(14px, 1.5vw, 22px);
       padding: 4px;
@@ -211,7 +211,7 @@
 
     .sold-stamp-card {
       position: absolute;
-      top: 50%;
+      top: 70%;
       left: 50%;
       transform: translate(-50%, -50%) rotate(-13deg) scale(0.75);
       background: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
@@ -246,7 +246,7 @@
       letter-spacing: 1px;
       text-transform: uppercase;
       color: #fef08a;
-      margin-top: 3px;
+      margin-top: 6px;
     }
 
     .badges-row {
@@ -820,7 +820,7 @@
           </div>
           <div id="barPlayerName" class="seg-player-name">BGPL 2027 AUCTION</div>
           <div id="barPlayerRole" class="seg-player-role">⚡ WAITING FOR NEXT PLAYER</div>
-          <div id="barPlayerAddress" class="seg-player-role">📍 WAITING FOR NEXT PLAYER ADDRESS</div>
+          <div id="barPlayerAddress" class="seg-player-role">📍 WAITING FOR PLAYER ADDRESS</div>
         </div>
 
         <div class="seg-bid">
@@ -937,7 +937,7 @@
         els.barPlayerId.textContent = 'ID: ---';
         els.barPlayerName.textContent = 'BGPL 2027 AUCTION';
         els.barPlayerRole.textContent = '⚡ WAITING FOR NEXT PLAYER';
-        els.barPlayerAddress.textContent = '📍 WAITING FOR NEXT PLAYER ADDRESS';
+        els.barPlayerAddress.textContent = '📍 WAITING FOR PLAYER ADDRESS';
         els.bidHeaderLabel.textContent = 'BASE PRICE';
         els.barBidAmount.textContent = '₹300';
         els.teamHeaderLabel.textContent = 'LEADING TEAM';
