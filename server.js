@@ -729,10 +729,9 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
             return res.status(404).json({ error: 'Registrant not found.' });
         }
 
-        // Determine next values (fall back to existing DB values if omitted in body)
         const nextStatus = req.body.auctionStatus !== undefined
-            ? req.body.auctionStatus
-            : targetPlayer.auctionStatus;
+            ? String(req.body.auctionStatus).trim()
+            : String(targetPlayer.auctionStatus || '').trim();
 
         const nextSoldPrice = req.body.soldPrice !== undefined
             ? Math.max(0, toNum(req.body.soldPrice))
@@ -742,19 +741,25 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
             ? String(req.body.assignedTeam || '').trim()
             : String(targetPlayer.assignedTeam || '').trim();
 
-        // Previous charge applies ONLY if player was previously 'Sold' with a team and price > 0
-        const prevWasSold = targetPlayer.auctionStatus === 'Sold';
+        // Case-insensitive status checks
+        const prevWasSold = String(targetPlayer.auctionStatus || '').trim().toLowerCase() === 'sold';
         const prevTeam = String(targetPlayer.assignedTeam || '').trim();
         const prevPrice = Math.max(0, toNum(targetPlayer.soldPrice));
         const hasPrevCharge = prevWasSold && Boolean(prevTeam) && prevPrice > 0;
 
-        // New charge applies ONLY if next status is 'Sold' with a team and price > 0
-        const nextIsSold = nextStatus === 'Sold';
-        const nextIsUnsold = nextStatus === 'Unsold';
+        const nextIsSold = nextStatus.toLowerCase() === 'sold';
+        const nextIsUnsold = nextStatus.toLowerCase() === 'unsold';
         const hasNextCharge = nextIsSold && Boolean(nextTeam) && nextSoldPrice > 0;
 
         const prevOwner = hasPrevCharge ? await findTeamOwnerByName(prevTeam) : null;
         const nextOwner = hasNextCharge ? await findTeamOwnerByName(nextTeam) : null;
+
+        // STOP SILENT FAILURE: alert if player is Sold but no matching Team Owner exists
+        if (hasNextCharge && !nextOwner) {
+            return res.status(400).json({
+                error: `Team owner not found for team "${nextTeam}". Check that the team name matches the Team Owner's record.`
+            });
+        }
 
         const sameOwner =
             prevOwner &&
@@ -764,7 +769,6 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
         // Validate wallet balance BEFORE mutating any wallet
         if (hasNextCharge && nextOwner) {
             let availableForNext = toNum(nextOwner.walletBalance);
-            // If same owner is already charged for this exact player, that prior deduction is released first
             if (sameOwner) {
                 availableForNext += prevPrice;
             }
@@ -776,27 +780,30 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
             }
         }
 
-        // Apply wallet adjustments
+        // Apply wallet adjustments atomically
         if (sameOwner) {
             const netDelta = nextSoldPrice - prevPrice;
-            nextOwner.walletBalance = toNum(nextOwner.walletBalance) - netDelta;
-            await nextOwner.save();
+            if (netDelta !== 0) {
+                await Registrant.findByIdAndUpdate(nextOwner._id, {
+                    $inc: { walletBalance: -netDelta }
+                });
+            }
         } else {
             if (prevOwner) {
-                prevOwner.walletBalance = toNum(prevOwner.walletBalance) + prevPrice;
-                await prevOwner.save();
+                await Registrant.findByIdAndUpdate(prevOwner._id, {
+                    $inc: { walletBalance: prevPrice }
+                });
             }
-
             if (hasNextCharge && nextOwner) {
-                nextOwner.walletBalance = toNum(nextOwner.walletBalance) - nextSoldPrice;
-                await nextOwner.save();
+                await Registrant.findByIdAndUpdate(nextOwner._id, {
+                    $inc: { walletBalance: -nextSoldPrice }
+                });
             }
         }
 
-        const isLiveStatus = ['Bidding', 'Sold', 'Unsold'].includes(nextStatus);
+        const isLiveStatus = ['bidding', 'sold', 'unsold'].includes(nextStatus.toLowerCase());
         const now = new Date();
 
-        // Normalize saved fields
         const updatePayload = {
             ...req.body,
             auctionStatus: nextStatus,
@@ -807,6 +814,9 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
             soldAt: nextIsSold ? now : null,
             statusChangedAt: isLiveStatus ? now : null
         };
+
+        // Prevent accidentally overwriting walletBalance if a Team Owner ('Both') is being auctioned
+        delete updatePayload.walletBalance;
 
         const updated = await Registrant.findByIdAndUpdate(req.params.id, updatePayload, { new: true });
         res.json({ success: true, updated, message: 'Auction details saved successfully!' });
