@@ -1,3 +1,4 @@
+process.env.TZ = 'Asia/Kolkata';
 require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
@@ -1135,6 +1136,15 @@ app.get('/api/auction/live', async (req, res) => {
 
         if (!activePlayer) {
             return res.json({ status: 'IDLE' });
+        }
+        // If Sold or Unsold and older than 5 minutes, return IDLE
+        const FIVE_MINUTES_MS = 5 * 60 * 1000;
+        const isFinalStatus = activePlayer.auctionStatus === 'Sold' || activePlayer.auctionStatus === 'Unsold';
+        if (isFinalStatus && activePlayer.statusChangedAt) {
+            const elapsed = Date.now() - new Date(activePlayer.statusChangedAt).getTime();
+            if (elapsed > FIVE_MINUTES_MS) {
+                return res.json({ status: 'IDLE' });
+            }
         }
 
         // Look up the leading/winning team's logo from the Team Owner / Both record

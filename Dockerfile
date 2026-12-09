@@ -9,7 +9,8 @@ COPY package.json package-lock.json ./
 
 # Install production dependencies
 RUN npm ci --only=production
-
+RUN apk add --no-cache tzdata
+ENV TZ=Asia/Kolkata
 # Copy the rest of the application source code
 COPY . .
 
