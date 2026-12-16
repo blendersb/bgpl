@@ -2591,6 +2591,7 @@ async function loadBidSlabs() {
 loadBidSlabs();
 
 function renderBidSlabsAdmin() {
+    loadBidSlabs();
     const tbody = document.getElementById('bid-slabs-tbody');
     if (!tbody) return;
 
