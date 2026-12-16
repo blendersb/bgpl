@@ -406,62 +406,72 @@
         </div>
 
         <!-- TAB 4: COMMITTEE & MATCHES SETUP -->
-        <div id="tab-committee" class="space-y-6 admin-tab hidden">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <!-- Add / Edit Committee Member Form -->
-                <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
-                    <h3 id="comm-form-title" class="text-lg font-bold text-white"><i class="fa-solid fa-user-tie mr-2 text-blue-400"></i> Add Committee Member</h3>
-                    <form onsubmit="handleSaveCommittee(event)" class="space-y-3" enctype="multipart/form-data">
-                        <input type="hidden" id="comm-id">
-                        <input type="text" id="comm-name" placeholder="Full Name" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
-                        <input type="text" id="comm-designation" placeholder="Designation (e.g. Chief Organizer)" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
-                        <input type="tel" id="comm-phone" placeholder="Phone Number" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
-                        
-                        <div>
-                            <label class="block text-xs text-slate-400 mb-1">Member Photo (Local File)</label>
-                            <input type="file" id="comm-photo-file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700">
-                        </div>
+       <div id="tab-committee" class="space-y-6 admin-tab hidden">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+        <!-- Left Column: Add/Edit Committee Member + Existing Members List -->
+        <div class="space-y-6">
+            <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
+                <h3 id="comm-form-title" class="text-lg font-bold text-white">
+                    <i class="fa-solid fa-user-tie mr-2 text-blue-400"></i> Add Committee Member
+                </h3>
+                <form onsubmit="handleSaveCommittee(event)" class="space-y-3" enctype="multipart/form-data">
+                    <input type="hidden" id="comm-id">
+                    <input type="text" id="comm-name" placeholder="Full Name" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                    <input type="text" id="comm-designation" placeholder="Designation (e.g. Chief Organizer)" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                    <input type="tel" id="comm-phone" placeholder="Phone Number" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
 
-                        <div class="flex space-x-2 pt-2">
-                            <button type="submit" id="comm-submit-btn" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition">Add Member</button>
-                            <button type="button" id="comm-cancel-btn" onclick="resetCommitteeForm()" class="hidden bg-slate-700 hover:bg-slate-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition">Cancel</button>
-                        </div>
-                    </form>
-                    <!-- Committee Members Table List -->
-                    <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
-                        <h3 class="text-base font-bold text-white"><i class="fa-solid fa-users mr-2 text-amber-400"></i> Existing Committee Members</h3>
-                        <!-- <div class="overflow-x-auto"> -->
-                            <table class="w-full text-left text-xs text-slate-300">
-                                <thead class="bg-slate-900 text-slate-400 uppercase text-[10px]">
-                                    <tr>
-                                        <th class="p-3">Name</th>
-                                        <th class="p-3">Designation</th>
-                                        <th class="p-3">Phone</th>
-                                        <th class="p-3 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="admin-committee-table" class="divide-y divide-slate-700">
-                                    <!-- Populated via JS -->
-                                </tbody>
-                            </table>
-                        </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Member Photo (Local File)</label>
+                        <input type="file" id="comm-photo-file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700">
                     </div>
-                </div>
 
-                <!-- Schedule Match Fixture (Retained as is) -->
-                <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
-                    <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-calendar-days mr-2 text-indigo-400"></i> Schedule Match Fixture</h3>
-                    <form onsubmit="handleCreateMatch(event)" class="space-y-3">
-                        <div class="grid grid-cols-2 gap-2">
-                            <input type="text" id="match-teama" placeholder="Team A Name" required class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
-                            <input type="text" id="match-teamb" placeholder="Team B Name" required class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
-                        </div>
-                        <input type="text" id="match-venue" placeholder="Venue Ground Name" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
-                        <input type="datetime-local" id="match-date" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
-                        <button type="submit" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition">Schedule Match</button>
-                    </form>
+                    <div class="flex space-x-2 pt-2">
+                        <button type="submit" id="comm-submit-btn" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition">Add Member</button>
+                        <button type="button" id="comm-cancel-btn" onclick="resetCommitteeForm()" class="hidden bg-slate-700 hover:bg-slate-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition">Cancel</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Committee Members Table List -->
+            <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
+                <h3 class="text-base font-bold text-white">
+                    <i class="fa-solid fa-users mr-2 text-amber-400"></i> Existing Committee Members
+                </h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs text-slate-300">
+                        <thead class="bg-slate-900 text-slate-400 uppercase text-[10px]">
+                            <tr>
+                                <th class="p-3">Name</th>
+                                <th class="p-3">Designation</th>
+                                <th class="p-3">Phone</th>
+                                <th class="p-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-committee-table" class="divide-y divide-slate-700">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
                 </div>
             </div>
+        </div>
+
+        <!-- Right Column: Schedule Match Fixture -->
+        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
+            <h3 class="text-lg font-bold text-white">
+                <i class="fa-solid fa-calendar-days mr-2 text-indigo-400"></i> Schedule Match Fixture
+            </h3>
+            <form onsubmit="handleCreateMatch(event)" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input type="text" id="match-teama" placeholder="Team A Name" required class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                    <input type="text" id="match-teamb" placeholder="Team B Name" required class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                </div>
+                <input type="text" id="match-venue" placeholder="Venue Ground Name" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                <input type="datetime-local" id="match-date" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                <button type="submit" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition">Schedule Match</button>
+            </form>
+        </div>
+    </div>
+</div>
 
             
         </div>
@@ -500,6 +510,28 @@
         </div>
 
     </div>
+    <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
+    <h3 class="text-lg font-bold text-white">
+        <i class="fa-solid fa-link mr-2 text-indigo-400"></i> Live Auction YouTube & Social Links
+    </h3>
+    <form onsubmit="handleSaveSocialAndLiveLinks(event)" class="space-y-4">
+        <div class="space-y-2">
+            <label class="block text-xs text-slate-400">Live Auction YouTube Link</label>
+            <input type="text" id="live-youtube-url" placeholder="https://www.youtube.com/watch?v=... or https://youtube.com/live/..."  class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+            <input type="text" id="live-youtube-subtitle" placeholder="Subtitle (e.g. Watch on YouTube Live)" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs">
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-slate-700">
+            <label class="block text-xs text-slate-400">Facebook Page Link</label>
+            <input type="text" id="social-fb-url" placeholder="https://www.facebook.com/..."  class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+            <input type="text" id="social-fb-subtitle" placeholder="Subtitle (e.g. Follow on facebook page)" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs">
+        </div>
+
+        <button type="submit" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition">
+            Save Links
+        </button>
+    </form>
+</div>
 </div>
 
 <div id="tab-bid-increment-rules" class="space-y-6 admin-tab hidden">
@@ -2621,7 +2653,7 @@ function getIncrementForPrice(currentPrice) {
 // }
 
 function getNextBidAmount() {
-    const base = Number(activeAuctionModalState.basePrice) || 500;
+    const base = Number(activeAuctionModalState.basePrice) || 300;
     const current = Number(activeAuctionModalState.currentBid ?? base) || base;
 
     // First bid opens at Base Price
@@ -2695,6 +2727,107 @@ function getNextBidAmount() {
         showAlert("Rule deleted.");
         loadPublicData();
     }
+    ///// social media 
+    async function applySocialLinks() {
+        try {
+            const res = await fetch('/api/social-links');
+            if (!res.ok) return;
+            const links = await res.json();
+            if (!Array.isArray(links)) return;
+
+            const mapConfig = [
+                {
+                    key: 'live_auction',
+                    anchorId: 'link-live-auction',
+                    titleId: 'title-live-auction',
+                    subId: 'sub-live-auction',
+                    inputUrlId: 'live-youtube-url',
+                    inputSubId: 'live-youtube-subtitle'
+                },
+                {
+                    key: 'facebook',
+                    anchorId: 'btn-social-facebook',
+                    titleId: 'title-social-facebook',
+                    subId: 'sub-social-facebook',
+                    inputUrlId: 'social-fb-url',
+                    inputSubId: 'social-fb-subtitle'
+                }
+            ];
+
+            for (const cfg of mapConfig) {
+                const item = links.find(l => l.key === cfg.key);
+                if (!item) continue;
+
+                const anchor = document.getElementById(cfg.anchorId);
+                if (anchor && item.url) anchor.href = item.url;
+
+                const titleEl = document.getElementById(cfg.titleId);
+                if (titleEl && item.label) titleEl.textContent = item.label;
+
+                const subEl = document.getElementById(cfg.subId);
+                if (subEl && item.subtitle) subEl.textContent = item.subtitle;
+
+                const inputUrl = document.getElementById(cfg.inputUrlId);
+                if (inputUrl) inputUrl.value = item.url || '';
+
+                const inputSub = document.getElementById(cfg.inputSubId);
+                if (inputSub) inputSub.value = item.subtitle || '';
+            }
+        } catch (err) {
+            console.error('Failed to sync social and live links:', err);
+        }
+    }
+
+    async function handleSaveSocialAndLiveLinks(event) {
+        event.preventDefault();
+
+        const payload = {
+            links: [
+                {
+                    key: 'live_auction',
+                    label: 'Live Auction',
+                    url: document.getElementById('live-youtube-url')?.value.trim(),
+                    subtitle: document.getElementById('live-youtube-subtitle')?.value.trim() || 'Watch on YouTube Live',
+                    isActive: true,
+                    order: 1
+                },
+                {
+                    key: 'facebook',
+                    label: 'Follow on FB',
+                    url: document.getElementById('social-fb-url')?.value.trim(),
+                    subtitle: document.getElementById('social-fb-subtitle')?.value.trim() || 'Follow on facebook page',
+                    isActive: true,
+                    order: 2
+                }
+            ]
+        };
+
+        const authToken = typeof token !== 'undefined' ? token : (localStorage.getItem('token') || '');
+        const res = await fetch('/api/admin/social-links', {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(authToken ? { 'Authorization': `Bearer ${authToken}` } : {})
+            },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+            if (typeof showAlert === 'function') showAlert(data.error || 'Failed to save links.', true);
+            return;
+        }
+
+        if (typeof showAlert === 'function') showAlert(data.message || 'Links saved!', false);
+        applySocialLinks();
+    }
+
+    applySocialLinks();
+
+
+
+
+
     // Load config on admin dashboard init
     async function loadConfig() {
         const res = await fetch('/api/public/config');

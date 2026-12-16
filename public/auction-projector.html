@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BGPL Live Auction — Dark Projector Stage</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <style>
+        :root {
+            --bg-dark: #050814;
+            --panel-bg: rgba(13, 20, 38, 0.88);
+        }
+
+        body {
+            background:
+                radial-gradient(ellipse 70% 45% at 15% 10%, rgba(245, 158, 11, 0.16), transparent 60%),
+                radial-gradient(ellipse 65% 45% at 85% 15%, rgba(16, 185, 129, 0.14), transparent 60%),
+                radial-gradient(ellipse 75% 55% at 50% 95%, rgba(56, 189, 248, 0.12), transparent 65%),
+                var(--bg-dark);
+            color: #f8fafc;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow-x: hidden;
+        }
+
+        .arena-grid {
+            background-image:
+                linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+            background-size: 38px 38px;
+        }
+
+        /* Full-Tab Movable White Light Wash (tracks cursor across whole tab, no narrow diagonal bar) */
+        .full-tab-white-light {
+            --lx: 50%;
+            --ly: 45%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .full-tab-white-light::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(
+                    85% 75% at var(--lx) var(--ly),
+                    rgba(255, 255, 255, 0.16) 0%,
+                    rgba(255, 255, 255, 0.07) 42%,
+                    rgba(255, 255, 255, 0.015) 78%,
+                    transparent 100%
+                );
+            transition: background 0.14s ease-out;
+            z-index: 1;
+        }
+
+        .full-tab-content {
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Smooth Animated Transitions for Live Value / State Changes */
+        .anim-value {
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease, opacity 0.25s ease;
+        }
+
+        .anim-value.is-changed {
+            transform: scale(1.09);
+        }
+
+        @keyframes fadeSlideUp {
+            0% {
+                opacity: 0;
+                transform: translateY(12px) scale(0.98);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .anim-swap {
+            animation: fadeSlideUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        /* Angled Stamp Along Bottom of Photo Frame with Entrance Animation */
+        @keyframes stampSlam {
+            0% {
+                opacity: 0;
+                transform: translateX(-50%) translateY(18px) rotate(-18deg) scale(1.38);
+            }
+            68% {
+                opacity: 1;
+                transform: translateX(-50%) translateY(-3px) rotate(-6deg) scale(0.96);
+            }
+            100% {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0) rotate(-7deg) scale(1);
+            }
+        }
+
+        .photo-bottom-stamp {
+            position: absolute;
+            left: 50%;
+            bottom: -14px;
+            transform: translateX(-50%) rotate(-7deg);
+            padding: 6px 18px;
+            border-radius: 10px;
+            border: 2.5px solid rgba(255, 255, 255, 0.88);
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
+            z-index: 10;
+            white-space: nowrap;
+        }
+
+        .photo-bottom-stamp.stamp-animate {
+            animation: stampSlam 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .stamp-sold {
+            background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+            color: #ffffff;
+        }
+
+        .stamp-unsold {
+            background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+            color: #ffffff;
+        }
+
+        /* Click-only centered large franchise squad modal with smooth open animation */
+        .franchise-item {
+            position: relative;
+        }
+
+        .centered-team-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.78);
+            backdrop-filter: blur(6px);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.24s ease, visibility 0.24s ease;
+            z-index: 65;
+        }
+
+        .centered-team-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: min(92vw, 760px);
+            max-height: 82vh;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transform: translate(-50%, -44%) scale(0.9);
+            transition: opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.26s ease;
+            z-index: 70;
+        }
+
+        .franchise-item.is-open .centered-team-backdrop {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        .franchise-item.is-open .centered-team-modal {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* Modal Open Animation */
+        @keyframes modalOpenSpring {
+            0% {
+                opacity: 0;
+                transform: scale(0.86) translateY(24px);
+            }
+            70% {
+                opacity: 1;
+                transform: scale(1.015) translateY(-3px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .modal-open-anim {
+            animation: modalOpenSpring 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .roster-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .roster-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.7);
+            border-radius: 999px;
+        }
+        .roster-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.45);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen arena-grid flex flex-col selection:bg-amber-400 selection:text-slate-950">
+
+    <!-- Top Dark Stage Header (No bottom ribbon) -->
+    <header class="border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+            <span class="relative flex h-3.5 w-3.5">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-amber-400"></span>
+            </span>
+            <div>
+                <h1 class="text-xl lg:text-2xl font-black tracking-tight text-white uppercase">
+                    BGPL <span class="text-amber-400">Auction Projector</span>
+                </h1>
+                <p class="text-xs text-slate-400">
+                    Click any franchise card to open centered squad modal
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <button
+                type="button"
+                onclick="openPlayerDetailsModalFromCurrent()"
+                class="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-xs font-extrabold text-sky-300 border border-sky-400/35 transition cursor-pointer"
+            >
+                <i class="fa-solid fa-id-card mr-1.5"></i> Player Details
+            </button>
+            <span id="live-link-indicator" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                <i class="fa-solid fa-satellite-dish mr-1.5"></i> LIVE SYNC
+            </span>
+            <button
+                type="button"
+                onclick="toggleStageFullscreen()"
+                class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition cursor-pointer"
+            >
+                <i class="fa-solid fa-expand mr-1.5"></i> Fullscreen
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Dark Stage: Large Bidding Tab (7 cols) + Franchise Standings (5 cols) -->
+    <main class="flex-1 p-5 lg:p-7 grid grid-cols-1 xl:grid-cols-12 gap-6 max-w-[1920px] w-full mx-auto items-stretch">
+
+        <!-- Oversized Active Bidding Player Stage with Full-Tab White Light -->
+        <section
+            id="bidding-light-card"
+            onclick="openPlayerDetailsModalFromCurrent()"
+            title="Click to inspect full player card"
+            class="full-tab-white-light xl:col-span-7 rounded-3xl border-2 border-amber-400/40 bg-gradient-to-br from-slate-900/95 via-[#0f172a] to-[#171236] backdrop-blur-md p-6 sm:p-8 lg:p-10 shadow-[0_25px_80px_rgba(0,0,0,0.65)] cursor-pointer flex flex-col justify-between gap-7"
+        >
+            <div class="full-tab-content flex items-center justify-between gap-4">
+                <span id="lot-code-pill" class="anim-value px-4 py-1.5 rounded-full text-xs sm:text-sm font-black tracking-wider uppercase bg-slate-800/90 text-sky-300 border border-sky-400/30">
+                    LOT #00
+                </span>
+                <span id="lot-status-pill" class="anim-value px-5 py-2 rounded-full text-sm sm:text-base font-black tracking-wider uppercase bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                    IDLE
+                </span>
+            </div>
+
+            <div class="full-tab-content flex flex-col md:flex-row items-center gap-7 lg:gap-9 my-1">
+                <!-- Photo Frame with Animated Angled Bottom Stamp -->
+                <div class="relative shrink-0 pb-3">
+                    <img
+                        id="lot-player-avatar"
+                        src="https://via.placeholder.com/300x300/0f172a/38bdf8?text=BGPL"
+                        alt="Active Bidding Player"
+                        class="anim-value w-44 h-44 sm:w-56 sm:h-56 lg:w-64 lg:h-64 rounded-3xl object-cover border-4 border-amber-400/75 bg-slate-950 shadow-2xl"
+                    />
+                    <div id="lot-photo-stamp" class="hidden photo-bottom-stamp text-xs sm:text-sm">
+                        <div id="lot-photo-stamp-title">SOLD</div>
+                        <div id="lot-photo-stamp-sub" class="text-[10px] font-extrabold tracking-normal opacity-95"></div>
+                    </div>
+                </div>
+
+                <div class="text-center md:text-left min-w-0 flex-1 space-y-2.5">
+                    <p id="lot-player-category" class="anim-value text-sm sm:text-base font-black uppercase tracking-widest text-amber-400">
+                        AUCTION ARENA
+                    </p>
+                    <h2 id="lot-player-name" class="anim-value text-4xl sm:text-5xl lg:text-6xl font-black text-white leading-[1.06] tracking-tight break-words">
+                        Waiting for Next Player
+                    </h2>
+                    <p id="lot-player-subinfo" class="anim-value text-sm sm:text-base text-slate-300 pt-1">
+                        Base Price: <span class="text-white font-extrabold">₹500</span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="full-tab-content rounded-2xl bg-slate-950/90 border border-slate-800 p-5 sm:p-7 grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
+                <div class="sm:col-span-3 text-center sm:text-left">
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Base Price</p>
+                    <p id="lot-base-price" class="anim-value text-xl sm:text-2xl font-black text-slate-200 mt-1 tabular-nums">₹500</p>
+                </div>
+
+                <div class="sm:col-span-5 text-center rounded-2xl bg-emerald-500/10 border border-emerald-400/30 py-3.5 px-4">
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Current Bid</p>
+                    <p id="lot-current-bid" class="anim-value text-4xl sm:text-5xl lg:text-6xl font-black text-emerald-400 mt-0.5 tabular-nums">₹0</p>
+                </div>
+
+                <div class="sm:col-span-4 text-center sm:text-right min-w-0">
+                    <p class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Leading Franchise</p>
+                    <div class="flex items-center justify-center sm:justify-end gap-3 mt-1.5">
+                        <img
+                            id="lot-leading-logo"
+                            src=""
+                            alt=""
+                            class="hidden w-10 h-10 rounded-full object-cover border-2 border-amber-400 bg-slate-900 shrink-0 transition-transform duration-300"
+                        />
+                        <span id="lot-leading-team" class="anim-value text-xl sm:text-2xl lg:text-3xl font-black text-amber-300 truncate">
+                            AWAITING BID
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Board: Franchise Standings Grid (5 cols on XL) -->
+        <section class="xl:col-span-5 rounded-3xl border border-slate-800 bg-[var(--panel-bg)] backdrop-blur-md p-5 lg:p-6 shadow-2xl flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <div>
+                    <h2 class="text-xl lg:text-2xl font-black text-white uppercase tracking-tight">
+                        Franchises &amp; Purses
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-400">
+                        Click a team card to open centered squad modal
+                    </p>
+                </div>
+                <span id="franchise-total-badge" class="px-3.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-extrabold border border-slate-700">
+                    0 Teams
+                </span>
+            </div>
+
+            <div id="franchise-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Populated dynamically -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- LARGE PLAYER DETAILS MODAL (Dark Theme) -->
+    <div
+        id="player-details-modal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 sm:p-8 transition-opacity duration-200"
+        onclick="closePlayerDetailsModal()"
+    >
+        <div
+            id="player-details-panel"
+            class="relative w-full max-w-4xl rounded-3xl border border-slate-700 bg-slate-900 p-6 sm:p-9 shadow-2xl"
+            onclick="event.stopPropagation()"
+        >
+            <button
+                type="button"
+                onclick="closePlayerDetailsModal()"
+                aria-label="Close player details modal"
+                class="absolute top-5 right-5 w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center border border-slate-700 transition cursor-pointer"
+            >
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-7 items-center">
+                <div class="md:col-span-5 flex flex-col items-center">
+                    <img
+                        id="detail-player-photo"
+                        src="https://via.placeholder.com/300x300/0f172a/38bdf8?text=BGPL"
+                        alt="Player Profile"
+                        class="w-48 h-48 sm:w-60 sm:h-60 rounded-3xl object-cover border-4 border-amber-400 bg-slate-950 shadow-xl"
+                    />
+                    <span id="detail-player-id" class="mt-4 px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-slate-800 text-sky-300 border border-slate-700">
+                        PLAYER ID
+                    </span>
+                </div>
+
+                <div class="md:col-span-7 space-y-5">
+                    <div>
+                        <p id="detail-player-role" class="text-sm font-black uppercase tracking-widest text-amber-400">
+                            CATEGORY
+                        </p>
+                        <h3 id="detail-player-name" class="text-3xl sm:text-5xl font-black text-white leading-tight mt-1">
+                            Player Name
+                        </h3>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3.5">
+                        <div class="rounded-2xl bg-slate-950/80 border border-slate-800 p-4">
+                            <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Style</p>
+                            <p id="detail-player-style" class="text-base sm:text-lg font-extrabold text-white mt-0.5">—</p>
+                        </div>
+                        <div class="rounded-2xl bg-slate-950/80 border border-slate-800 p-4">
+                            <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Age</p>
+                            <p id="detail-player-age" class="text-base sm:text-lg font-extrabold text-white mt-0.5">—</p>
+                        </div>
+                        <div class="col-span-2 rounded-2xl bg-slate-950/80 border border-slate-800 p-4">
+                            <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Address</p>
+                            <p id="detail-player-address" class="text-base sm:text-lg font-extrabold text-white mt-0.5">—</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="rounded-2xl bg-amber-500/10 border border-amber-400/30 p-4">
+                            <p class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Base Price</p>
+                            <p id="detail-player-base" class="text-2xl sm:text-3xl font-black text-amber-300 mt-0.5 tabular-nums">₹0</p>
+                        </div>
+                        <div class="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-4">
+                            <p class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Current / Final Bid</p>
+                            <p id="detail-player-bid" class="text-2xl sm:text-3xl font-black text-emerald-400 mt-0.5 tabular-nums">₹0</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- EXTRA-LARGE SOLD / UNSOLD MODAL WITH FULL-TAB WHITE LIGHT & ANIMATED STAMP -->
+    <div
+        id="result-modal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 sm:p-8"
+        onclick="dismissResultModal()"
+    >
+        <div
+            id="result-modal-panel"
+            class="full-tab-white-light relative w-full max-w-4xl rounded-3xl border-4 border-emerald-400 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950 p-7 sm:p-10 shadow-[0_30px_100px_rgba(0,0,0,0.9)]"
+            onclick="event.stopPropagation()"
+        >
+            <button
+                type="button"
+                onclick="dismissResultModal()"
+                aria-label="Close result modal"
+                class="relative z-10 ml-auto mb-2 sm:mb-0 sm:absolute sm:top-5 sm:right-5 w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center border border-slate-700 transition cursor-pointer"
+            >
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+
+            <div class="full-tab-content flex flex-col items-center text-center">
+                <div id="result-status-banner" class="anim-swap inline-flex items-center justify-center px-9 py-2.5 rounded-full text-2xl sm:text-3xl font-black tracking-widest uppercase border-2 bg-emerald-500/20 text-emerald-300 border-emerald-400/60">
+                    <span id="result-status-text">SOLD!</span>
+                </div>
+
+                <!-- Photo Frame with Animated Angled Stamp at Bottom Edge -->
+                <div class="relative mt-6 pb-4">
+                    <img
+                        id="result-player-photo"
+                        src="https://via.placeholder.com/260x260/0f172a/38bdf8?text=BGPL"
+                        alt="Result Player"
+                        class="anim-swap w-40 h-40 sm:w-52 sm:h-52 rounded-3xl object-cover border-4 border-amber-400 bg-slate-900 shadow-2xl"
+                    />
+                    <div id="result-photo-stamp" class="photo-bottom-stamp stamp-sold text-sm sm:text-base">
+                        <div id="result-photo-stamp-title">SOLD</div>
+                        <div id="result-photo-stamp-sub" class="text-[11px] font-extrabold tracking-normal"></div>
+                    </div>
+                </div>
+
+                <p id="result-player-tag" class="anim-swap text-xs sm:text-sm font-black uppercase tracking-widest text-sky-300 mt-4">
+                    ID &bull; ROLE
+                </p>
+                <h3 id="result-player-name" class="anim-swap text-3xl sm:text-5xl lg:text-6xl font-black text-white mt-1">
+                    Player Name
+                </h3>
+                <p id="result-player-meta" class="anim-swap text-sm sm:text-base text-slate-300 mt-2 font-medium">
+                    Details
+                </p>
+
+                <div id="result-sold-summary" class="anim-swap w-full mt-7 rounded-2xl bg-slate-900/95 border-2 border-slate-800 p-5 sm:p-7 grid grid-cols-1 sm:grid-cols-2 gap-5 items-center">
+                    <div class="flex items-center justify-center sm:justify-start gap-4 min-w-0">
+                        <img
+                            id="result-team-logo"
+                            src=""
+                            alt=""
+                            class="hidden w-16 h-16 rounded-2xl object-cover border-2 border-amber-400 bg-slate-950 shrink-0"
+                        />
+                        <div class="text-center sm:text-left min-w-0">
+                            <p class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                                Sold To Franchise
+                            </p>
+                            <p id="result-team-name" class="text-2xl sm:text-3xl font-black text-amber-300 truncate">
+                                Team Name
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="text-center sm:text-right border-t sm:border-t-0 sm:border-l border-slate-800 pt-4 sm:pt-0 sm:pl-6">
+                        <p class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                            Final Sold Price
+                        </p>
+                        <p id="result-final-price" class="anim-value text-4xl sm:text-5xl font-black text-emerald-400 tabular-nums mt-0.5">
+                            ₹0
+                        </p>
+                    </div>
+                </div>
+
+                <p id="result-unsold-message" class="hidden mt-6 px-6 py-3 rounded-2xl bg-rose-500/15 border border-rose-400/40 text-base sm:text-xl font-extrabold text-rose-300">
+                    No qualifying bid received. Player marked Unsold.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STAGE_FALLBACK_IMG = 'https://via.placeholder.com/240x240/0f172a/38bdf8?text=BGPL';
+        const INITIAL_PURSE_FALLBACK = 20000;
+
+        let lastSeenOutcomeKey = '';
+        let lastStampKey = '';
+        let resultDismissTimer = null;
+        let lastRenderedGridSignature = '';
+
+        let isPollingLive = false;
+        let isPollingRoster = false;
+        let lastRosterSync = 0;
+        let cachedPlayers = [];
+        let latestLiveData = {};
+        let currentSpotlightPlayerData = null;
+
+        // Full-tab movable white light: follows pointer across the whole card/modal, or glides softly when idle
+        function attachFullTabWhiteLight(element) {
+            if (!element) return;
+
+            element.addEventListener('mousemove', (e) => {
+                const rect = element.getBoundingClientRect();
+                const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
+                const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
+                element.style.setProperty('--lx', `${x.toFixed(1)}%`);
+                element.style.setProperty('--ly', `${y.toFixed(1)}%`);
+            });
+        }
+
+        attachFullTabWhiteLight(document.getElementById('bidding-light-card'));
+        attachFullTabWhiteLight(document.getElementById('result-modal-panel'));
+
+        let lightAngle = 0;
+        setInterval(() => {
+            lightAngle += 0.035;
+            const lx = 50 + Math.cos(lightAngle) * 28;
+            const ly = 45 + Math.sin(lightAngle * 0.75) * 24;
+
+            const bidCard = document.getElementById('bidding-light-card');
+            if (bidCard && !bidCard.matches(':hover')) {
+                bidCard.style.setProperty('--lx', `${lx.toFixed(1)}%`);
+                bidCard.style.setProperty('--ly', `${ly.toFixed(1)}%`);
+            }
+
+            const resPanel = document.getElementById('result-modal-panel');
+            if (resPanel && !resPanel.matches(':hover')) {
+                resPanel.style.setProperty('--lx', `${lx.toFixed(1)}%`);
+                resPanel.style.setProperty('--ly', `${ly.toFixed(1)}%`);
+            }
+        }, 70);
+
+        function setAnimatedText(el, nextText, pulseScale = true) {
+            if (!el) return;
+            if (el.textContent !== String(nextText)) {
+                el.textContent = nextText;
+                if (pulseScale) {
+                    el.classList.remove('is-changed');
+                    void el.offsetWidth;
+                    el.classList.add('is-changed');
+                    setTimeout(() => el.classList.remove('is-changed'), 320);
+                }
+            }
+        }
+
+        function triggerSwapAnimation(elements = []) {
+            elements.forEach(el => {
+                if (!el) return;
+                el.classList.remove('anim-swap');
+                void el.offsetWidth;
+                el.classList.add('anim-swap');
+            });
+        }
+
+        function triggerStampAnimation(stampEl) {
+            if (!stampEl) return;
+            stampEl.classList.remove('stamp-animate');
+            void stampEl.offsetWidth;
+            stampEl.classList.add('stamp-animate');
+        }
+
+        function setPhotoFrameStamp(stampEl, titleEl, subEl, status, teamName = '', price = 0, animateNow = false) {
+            const state = String(status || '').toUpperCase();
+            if (state === 'SOLD') {
+                stampEl.classList.remove('hidden', 'stamp-unsold');
+                stampEl.classList.add('stamp-sold');
+                titleEl.textContent = 'SOLD';
+                subEl.textContent = teamName ? `${teamName} • ${formatRupees(price)}` : formatRupees(price);
+                if (animateNow) triggerStampAnimation(stampEl);
+            } else if (state === 'UNSOLD') {
+                stampEl.classList.remove('hidden', 'stamp-sold');
+                stampEl.classList.add('stamp-unsold');
+                titleEl.textContent = 'UNSOLD';
+                subEl.textContent = 'NO QUALIFYING BID';
+                if (animateNow) triggerStampAnimation(stampEl);
+            } else {
+                stampEl.classList.add('hidden');
+                stampEl.classList.remove('stamp-sold', 'stamp-unsold', 'stamp-animate');
+                titleEl.textContent = '';
+                subEl.textContent = '';
+            }
+        }
+
+        function formatRupees(value) {
+            const num = Number(value) || 0;
+            return '₹' + num.toLocaleString('en-IN');
+        }
+
+        function sanitizeText(input) {
+            return String(input ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function toggleStageFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen?.().catch(() => {});
+            } else {
+                document.exitFullscreen?.().catch(() => {});
+            }
+        }
+
+        function openPlayerDetailsModalFromCurrent() {
+            if (!currentSpotlightPlayerData) return;
+            const d = currentSpotlightPlayerData;
+
+            document.getElementById('detail-player-photo').src = d.player.photoUrl || STAGE_FALLBACK_IMG;
+            document.getElementById('detail-player-photo').onerror = function () { this.src = STAGE_FALLBACK_IMG; };
+            document.getElementById('detail-player-id').textContent = d.player.playerId || 'LOT';
+            document.getElementById('detail-player-role').textContent = d.player.category || d.player.role || 'PLAYER';
+            document.getElementById('detail-player-name').textContent = d.player.fullName || 'Player';
+            document.getElementById('detail-player-style').textContent = d.player.style || '—';
+            document.getElementById('detail-player-age').textContent = d.player.age ? `${d.player.age} Years` : '—';
+            document.getElementById('detail-player-address').textContent = d.player.address || '—';
+            document.getElementById('detail-player-base').textContent = formatRupees(d.player.basePrice || 0);
+            document.getElementById('detail-player-bid').textContent = formatRupees(d.bidAmount || 0);
+
+            const panel = document.getElementById('player-details-panel');
+            panel.classList.remove('modal-open-anim');
+            void panel.offsetWidth;
+            panel.classList.add('modal-open-anim');
+
+            const modal = document.getElementById('player-details-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePlayerDetailsModal() {
+            const modal = document.getElementById('player-details-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function closeAllTeamModals() {
+            document.querySelectorAll('[data-franchise-card]').forEach(card => {
+                card.classList.remove('is-open');
+            });
+        }
+
+        function dismissResultModal() {
+            const modal = document.getElementById('result-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            if (resultDismissTimer) {
+                clearTimeout(resultDismissTimer);
+                resultDismissTimer = null;
+            }
+        }
+
+        function openResultModal({ status, player, teamName, teamLogoUrl, price }) {
+            const state = String(status || '').toUpperCase();
+            if (state !== 'SOLD' && state !== 'UNSOLD') return;
+
+            const isSold = state === 'SOLD';
+            const modal = document.getElementById('result-modal');
+            const panel = document.getElementById('result-modal-panel');
+            const banner = document.getElementById('result-status-banner');
+            const statusText = document.getElementById('result-status-text');
+            const photo = document.getElementById('result-player-photo');
+            const tag = document.getElementById('result-player-tag');
+            const nameEl = document.getElementById('result-player-name');
+            const metaEl = document.getElementById('result-player-meta');
+            const soldSummary = document.getElementById('result-sold-summary');
+            const teamLogo = document.getElementById('result-team-logo');
+            const teamNameEl = document.getElementById('result-team-name');
+            const finalPriceEl = document.getElementById('result-final-price');
+            const unsoldMsg = document.getElementById('result-unsold-message');
+
+            statusText.textContent = isSold ? 'SOLD!' : 'UNSOLD';
+            banner.className = 'anim-swap inline-flex items-center justify-center px-9 py-2.5 rounded-full text-2xl sm:text-3xl font-black tracking-widest uppercase border-2 ' + (
+                isSold
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/60'
+                    : 'bg-rose-500/20 text-rose-300 border-rose-400/60'
+            );
+
+            panel.className = 'full-tab-white-light modal-open-anim relative w-full max-w-4xl rounded-3xl border-4 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950 p-7 sm:p-10 shadow-[0_30px_100px_rgba(0,0,0,0.9)] ' + (
+                isSold ? 'border-emerald-400' : 'border-rose-400'
+            );
+
+            photo.src = player.photoUrl || STAGE_FALLBACK_IMG;
+            photo.onerror = function () { this.src = STAGE_FALLBACK_IMG; };
+
+            setPhotoFrameStamp(
+                document.getElementById('result-photo-stamp'),
+                document.getElementById('result-photo-stamp-title'),
+                document.getElementById('result-photo-stamp-sub'),
+                state,
+                teamName,
+                price,
+                true
+            );
+
+            const idPrefix = player.playerId ? `${player.playerId} • ` : '';
+            const roleLabel = player.category || player.role || 'PLAYER';
+            tag.textContent = `${idPrefix}${roleLabel}`;
+
+            nameEl.textContent = player.fullName || 'Player';
+
+            const extraMeta = [];
+            if (player.style) extraMeta.push(player.style);
+            if (player.age) extraMeta.push(`Age ${player.age}`);
+            if (player.address) extraMeta.push(player.address);
+            metaEl.textContent = extraMeta.join(' • ') || `Base Price: ${formatRupees(player.basePrice || 0)}`;
+
+            if (isSold) {
+                soldSummary.classList.remove('hidden');
+                unsoldMsg.classList.add('hidden');
+                teamNameEl.textContent = teamName || 'Assigned Franchise';
+                finalPriceEl.textContent = formatRupees(price);
+
+                if (teamLogoUrl) {
+                    teamLogo.src = teamLogoUrl;
+                    teamLogo.classList.remove('hidden');
+                    teamLogo.onerror = function () { teamLogo.classList.add('hidden'); };
+                } else {
+                    teamLogo.classList.add('hidden');
+                }
+            } else {
+                soldSummary.classList.add('hidden');
+                unsoldMsg.classList.remove('hidden');
+            }
+
+            triggerSwapAnimation([banner, photo, tag, nameEl, metaEl, isSold ? soldSummary : unsoldMsg]);
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            if (resultDismissTimer) clearTimeout(resultDismissTimer);
+            resultDismissTimer = setTimeout(() => {
+                dismissResultModal();
+            }, 12000);
+        }
+
+        function collectFranchises(players = [], activeTeamName = '') {
+            const rosterByTeam = new Map();
+
+            const ownerRecords = players.filter(person => {
+                const role = String(person.role || '').trim().toLowerCase();
+                const teamLabel = String(person.teamName || '').trim();
+                return (role === 'team owner' || role === 'both') && teamLabel && teamLabel.toLowerCase() !== 'none';
+            });
+
+            for (const owner of ownerRecords) {
+                const cleanTeam = String(owner.teamName).trim().replace(/\s+/g, ' ');
+                const mapKey = cleanTeam.toLowerCase();
+                const purseLeft = Number(owner.walletBalance ?? 0);
+                const serverSpent = Number(owner.spent);
+
+                rosterByTeam.set(mapKey, {
+                    teamName: cleanTeam,
+                    ownerName: owner.fullName || owner.name || 'Team Owner',
+                    logoUrl: owner.teamLogoUrl || owner.teamLogo || owner.photoUrl || STAGE_FALLBACK_IMG,
+                    walletBalance: purseLeft,
+                    serverSpent: Number.isFinite(serverSpent) ? serverSpent : null,
+                    soldTotal: 0,
+                    squad: []
+                });
+            }
+
+            for (const item of players) {
+                const status = String(item.auctionStatus || '').trim().toLowerCase();
+                const assigned = String(item.assignedTeam || '').trim().replace(/\s+/g, ' ');
+                if (status === 'sold' && assigned && assigned.toLowerCase() !== 'none') {
+                    const mapKey = assigned.toLowerCase();
+                    if (!rosterByTeam.has(mapKey)) {
+                        rosterByTeam.set(mapKey, {
+                            teamName: assigned,
+                            ownerName: 'Team Owner',
+                            logoUrl: STAGE_FALLBACK_IMG,
+                            walletBalance: 0,
+                            serverSpent: null,
+                            soldTotal: 0,
+                            squad: []
+                        });
+                    }
+                    const pricePaid = Number(item.soldPrice ?? item.basePrice ?? 0);
+                    const teamObj = rosterByTeam.get(mapKey);
+                    teamObj.soldTotal += pricePaid;
+                    teamObj.squad.push({
+                        name: item.fullName || item.name || 'Player',
+                        category: item.category || item.role || 'Player',
+                        price: pricePaid
+                    });
+                }
+            }
+
+            const activeKey = String(activeTeamName || '').trim().toLowerCase();
+
+            return Array.from(rosterByTeam.values()).map(team => {
+                const spent = team.soldTotal > 0
+                    ? team.soldTotal
+                    : (team.serverSpent !== null && team.serverSpent > 0
+                        ? team.serverSpent
+                        : Math.max(0, INITIAL_PURSE_FALLBACK - team.walletBalance));
+
+                return {
+                    ...team,
+                    spent,
+                    playerCount: team.squad.length,
+                    isLeading: Boolean(activeKey) && team.teamName.toLowerCase() === activeKey
+                };
+            });
+        }
+
+        function renderSpotlightStage(liveData = {}, players = []) {
+            const p = liveData.player || {};
+            const t = liveData.team || {};
+
+            const matched = p.playerId
+                ? players.find(item => String(item.playerId || '') === String(p.playerId)) || {}
+                : {};
+
+            const status = String(liveData.status || matched.auctionStatus || 'IDLE').toUpperCase();
+
+            if (status === 'BIDDING' || status === 'IDLE') {
+                dismissResultModal();
+            }
+
+            const pill = document.getElementById('lot-status-pill');
+            setAnimatedText(pill, status);
+            pill.className = 'anim-value px-5 py-2 rounded-full text-sm sm:text-base font-black tracking-wider uppercase border ' + (
+                status === 'SOLD'
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                    : status === 'UNSOLD'
+                    ? 'bg-rose-500/20 text-rose-300 border-rose-400/40'
+                    : status === 'BIDDING'
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+                    : 'bg-slate-800 text-slate-300 border-slate-700'
+            );
+
+            if (status === 'IDLE') {
+                lastSeenOutcomeKey = 'IDLE';
+                lastStampKey = '';
+                currentSpotlightPlayerData = null;
+                setAnimatedText(document.getElementById('lot-code-pill'), 'LOT #STANDBY', false);
+                setAnimatedText(document.getElementById('lot-player-category'), 'AUCTION ARENA', false);
+                setAnimatedText(document.getElementById('lot-player-name'), 'Waiting for Next Player', false);
+                document.getElementById('lot-player-avatar').src = STAGE_FALLBACK_IMG;
+                setPhotoFrameStamp(
+                    document.getElementById('lot-photo-stamp'),
+                    document.getElementById('lot-photo-stamp-title'),
+                    document.getElementById('lot-photo-stamp-sub'),
+                    'IDLE'
+                );
+                document.getElementById('lot-player-subinfo').innerHTML = 'Base Price: <span class="text-white font-extrabold">₹—</span>';
+                setAnimatedText(document.getElementById('lot-base-price'), '₹—', false);
+                setAnimatedText(document.getElementById('lot-current-bid'), '₹0', true);
+                setAnimatedText(document.getElementById('lot-leading-team'), 'AWAITING BID', true);
+                document.getElementById('lot-leading-logo').classList.add('hidden');
+                return;
+            }
+
+            const playerInfo = {
+                playerId: p.playerId || matched.playerId || '',
+                fullName: p.fullName || matched.fullName || 'Player',
+                category: p.category || matched.category || '',
+                role: matched.role || 'Player',
+                style: p.style || matched.style || '',
+                age: p.age || matched.age || '',
+                address: p.address || matched.address || '',
+                basePrice: Number(p.basePrice ?? matched.basePrice ?? 500),
+                photoUrl: p.photoUrl || matched.photoUrl || STAGE_FALLBACK_IMG
+            };
+
+            const bidAmount = Number(liveData.currentBid ?? matched.soldPrice ?? playerInfo.basePrice);
+            const leadingTeam = t.teamName || matched.assignedTeam || 'AWAITING BID';
+            const leadingLogo = t.logoUrl || '';
+
+            const playerChanged =
+                !currentSpotlightPlayerData ||
+                currentSpotlightPlayerData.player.playerId !== playerInfo.playerId ||
+                currentSpotlightPlayerData.player.fullName !== playerInfo.fullName;
+
+            currentSpotlightPlayerData = { player: playerInfo, bidAmount, status, leadingTeam };
+
+            setAnimatedText(document.getElementById('lot-code-pill'), playerInfo.playerId || 'LOT', false);
+            setAnimatedText(document.getElementById('lot-player-category'), playerInfo.category || playerInfo.role, false);
+            setAnimatedText(document.getElementById('lot-player-name'), playerInfo.fullName, false);
+
+            const avatarEl = document.getElementById('lot-player-avatar');
+            if (avatarEl.getAttribute('src') !== playerInfo.photoUrl) {
+                avatarEl.src = playerInfo.photoUrl;
+                avatarEl.onerror = function () { this.src = STAGE_FALLBACK_IMG; };
+            }
+
+            if (playerChanged) {
+                triggerSwapAnimation([
+                    avatarEl,
+                    document.getElementById('lot-player-category'),
+                    document.getElementById('lot-player-name'),
+                    document.getElementById('lot-player-subinfo')
+                ]);
+            }
+
+            const stampKey = `${playerInfo.playerId || playerInfo.fullName}:${status}:${leadingTeam}:${bidAmount}`;
+            const shouldAnimateStamp = (status === 'SOLD' || status === 'UNSOLD') && stampKey !== lastStampKey;
+            if (shouldAnimateStamp) {
+                lastStampKey = stampKey;
+            } else if (status === 'BIDDING') {
+                lastStampKey = '';
+            }
+
+            setPhotoFrameStamp(
+                document.getElementById('lot-photo-stamp'),
+                document.getElementById('lot-photo-stamp-title'),
+                document.getElementById('lot-photo-stamp-sub'),
+                status,
+                leadingTeam,
+                bidAmount,
+                shouldAnimateStamp
+            );
+
+            const subParts = [`Base: <span class="text-white font-extrabold">${formatRupees(playerInfo.basePrice)}</span>`];
+            if (playerInfo.style) subParts.push(sanitizeText(playerInfo.style));
+            if (playerInfo.age) subParts.push(`Age ${sanitizeText(playerInfo.age)}`);
+            if (playerInfo.address) subParts.push(sanitizeText(playerInfo.address));
+            document.getElementById('lot-player-subinfo').innerHTML = subParts.join(' • ');
+
+            setAnimatedText(document.getElementById('lot-base-price'), formatRupees(playerInfo.basePrice), false);
+            setAnimatedText(document.getElementById('lot-current-bid'), formatRupees(bidAmount), true);
+            setAnimatedText(document.getElementById('lot-leading-team'), leadingTeam, true);
+
+            const logoEl = document.getElementById('lot-leading-logo');
+            if (leadingLogo) {
+                if (logoEl.getAttribute('src') !== leadingLogo) {
+                    logoEl.src = leadingLogo;
+                }
+                logoEl.classList.remove('hidden');
+                logoEl.onerror = function () { logoEl.classList.add('hidden'); };
+            } else {
+                logoEl.classList.add('hidden');
+            }
+
+            if (status === 'SOLD' || status === 'UNSOLD') {
+                const outcomeKey = `${playerInfo.playerId || playerInfo.fullName}:${status}:${leadingTeam}:${bidAmount}`;
+                if (outcomeKey !== lastSeenOutcomeKey) {
+                    lastSeenOutcomeKey = outcomeKey;
+                    openResultModal({
+                        status,
+                        player: playerInfo,
+                        teamName: leadingTeam,
+                        teamLogoUrl: leadingLogo,
+                        price: bidAmount
+                    });
+                }
+            } else {
+                lastSeenOutcomeKey = `${playerInfo.playerId || playerInfo.fullName}:BIDDING`;
+            }
+        }
+
+        function renderFranchiseBoard(teams) {
+            const grid = document.getElementById('franchise-grid');
+            document.getElementById('franchise-total-badge').textContent = `${teams.length} Teams`;
+
+            const nextSignature = JSON.stringify(teams.map(t => ({
+                n: t.teamName,
+                o: t.ownerName,
+                s: t.spent,
+                w: t.walletBalance,
+                c: t.playerCount,
+                l: t.isLeading
+            })));
+
+            if (nextSignature === lastRenderedGridSignature) {
+                return;
+            }
+            lastRenderedGridSignature = nextSignature;
+
+            if (!teams.length) {
+                grid.innerHTML = `<div class="col-span-full text-center text-slate-400 py-12 text-base">No franchise owners found yet.</div>`;
+                return;
+            }
+
+            grid.innerHTML = teams.map((team, index) => {
+                const playerListHtml = team.squad.length
+                    ? team.squad.map((member, mIdx) => `
+                        <div class="flex items-center justify-between gap-3 py-3 px-4 rounded-xl bg-slate-900 border border-slate-800 transition-colors hover:border-slate-700">
+                            <div class="min-w-0">
+                                <p class="text-sm sm:text-base font-extrabold text-white truncate">
+                                    ${mIdx + 1}. ${sanitizeText(member.name)}
+                                </p>
+                                <p class="text-xs text-slate-400 truncate">
+                                    ${sanitizeText(member.category)}
+                                </p>
+                            </div>
+                            <span class="text-sm sm:text-base font-black text-emerald-400 shrink-0 tabular-nums">
+                                ${formatRupees(member.price)}
+                            </span>
+                        </div>
+                    `).join('')
+                    : `<div class="text-sm text-slate-400 text-center py-10">No players acquired yet.</div>`;
+
+                const activeRing = team.isLeading
+                    ? 'border-amber-400 ring-2 ring-amber-400/35 bg-slate-900'
+                    : 'border-slate-800 bg-slate-900/90 hover:border-sky-400/60';
+
+                return `
+                    <div class="franchise-item" data-franchise-card="${index}">
+                        <div
+                            role="button"
+                            tabindex="0"
+                            data-team-trigger
+                            class="h-full rounded-2xl border p-4 flex flex-col justify-between gap-3.5 transition-all duration-200 cursor-pointer ${activeRing}"
+                        >
+                            <div class="flex items-start justify-between gap-2.5">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <img
+                                        src="${sanitizeText(team.logoUrl)}"
+                                        onerror="this.src='${STAGE_FALLBACK_IMG}'"
+                                        alt="${sanitizeText(team.teamName)}"
+                                        class="w-11 h-11 rounded-xl object-cover border border-slate-700 bg-slate-800 shrink-0"
+                                    />
+                                    <div class="min-w-0">
+                                        <h3 class="text-sm sm:text-base font-black text-white truncate">
+                                            ${sanitizeText(team.teamName)}
+                                        </h3>
+                                        <p class="text-xs text-slate-400 truncate">
+                                            ${sanitizeText(team.ownerName)}
+                                        </p>
+                                    </div>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-sky-300 text-xs font-extrabold border border-slate-700 shrink-0 tabular-nums">
+                                    ${team.playerCount}
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2.5 pt-3 border-t border-slate-800">
+                                <div class="rounded-xl bg-slate-950/80 p-2.5 border border-slate-800/80">
+                                    <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Spent</p>
+                                    <p class="text-sm sm:text-base font-black text-rose-300 mt-0.5 tabular-nums">${formatRupees(team.spent)}</p>
+                                </div>
+                                <div class="rounded-xl bg-slate-950/80 p-2.5 border border-slate-800/80">
+                                    <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Balance</p>
+                                    <p class="text-sm sm:text-base font-black text-emerald-400 mt-0.5 tabular-nums">${formatRupees(team.walletBalance)}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Click-Only Centered Large Franchise Modal -->
+                        <div class="centered-team-backdrop" data-team-backdrop></div>
+                        <div class="centered-team-modal rounded-3xl bg-slate-950 border-2 border-amber-400/70 p-6 sm:p-8 shadow-[0_30px_100px_rgba(0,0,0,0.92)] flex flex-col">
+                            <button
+                                type="button"
+                                data-team-close
+                                aria-label="Close team squad modal"
+                                class="absolute top-5 right-5 w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center border border-slate-700 transition cursor-pointer"
+                            >
+                                <i class="fa-solid fa-xmark text-base"></i>
+                            </button>
+
+                            <div class="flex items-center justify-between gap-4 pb-5 pr-10 border-b border-slate-800">
+                                <div class="flex items-center gap-4 min-w-0">
+                                    <img
+                                        src="${sanitizeText(team.logoUrl)}"
+                                        onerror="this.src='${STAGE_FALLBACK_IMG}'"
+                                        alt="${sanitizeText(team.teamName)}"
+                                        class="w-16 h-16 rounded-2xl object-cover border-2 border-amber-400/60 bg-slate-900 shrink-0"
+                                    />
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-black uppercase tracking-wider text-amber-400">
+                                            Franchise Squad &bull; ${team.playerCount} ${team.playerCount === 1 ? 'Player' : 'Players'}
+                                        </p>
+                                        <h4 class="text-2xl sm:text-3xl font-black text-white truncate">
+                                            ${sanitizeText(team.teamName)}
+                                        </h4>
+                                        <p class="text-sm text-slate-300 truncate">
+                                            Owner: <span class="font-bold text-white">${sanitizeText(team.ownerName)}</span>
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4 my-5">
+                                <div class="rounded-2xl bg-slate-900 p-4 border border-slate-800">
+                                    <p class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Total Spent</p>
+                                    <p class="text-2xl sm:text-3xl font-black text-rose-300 mt-0.5 tabular-nums">${formatRupees(team.spent)}</p>
+                                </div>
+                                <div class="rounded-2xl bg-slate-900 p-4 border border-slate-800">
+                                    <p class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Wallet Balance</p>
+                                    <p class="text-2xl sm:text-3xl font-black text-emerald-400 mt-0.5 tabular-nums">${formatRupees(team.walletBalance)}</p>
+                                </div>
+                            </div>
+
+                            <div class="roster-scroll overflow-y-auto space-y-2.5 pr-1">
+                                ${playerListHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            grid.querySelectorAll('[data-franchise-card]').forEach(card => {
+                const trigger = card.querySelector('[data-team-trigger]');
+                const backdrop = card.querySelector('[data-team-backdrop]');
+                const closeBtn = card.querySelector('[data-team-close]');
+
+                trigger?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const alreadyOpen = card.classList.contains('is-open');
+                    closeAllTeamModals();
+                    if (!alreadyOpen) {
+                        card.classList.add('is-open');
+                    }
+                });
+
+                trigger?.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const alreadyOpen = card.classList.contains('is-open');
+                        closeAllTeamModals();
+                        if (!alreadyOpen) {
+                            card.classList.add('is-open');
+                        }
+                    }
+                });
+
+                backdrop?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    closeAllTeamModals();
+                });
+
+                closeBtn?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    closeAllTeamModals();
+                });
+            });
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                dismissResultModal();
+                closePlayerDetailsModal();
+                closeAllTeamModals();
+            }
+        });
+
+        async function pollLiveStage() {
+            if (isPollingLive) return;
+            isPollingLive = true;
+
+            const indicator = document.getElementById('live-link-indicator');
+            try {
+                const res = await fetch('/api/auction/live', { cache: 'no-store' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const liveData = await res.json();
+                latestLiveData = liveData;
+
+                renderSpotlightStage(liveData, cachedPlayers);
+
+                const status = String(liveData.status || '').toUpperCase();
+                if (status === 'SOLD' && Date.now() - lastRosterSync > 1000) {
+                    pollRosterStage(true);
+                } else {
+                    const franchises = collectFranchises(cachedPlayers, liveData.team?.teamName || '');
+                    renderFranchiseBoard(franchises);
+                }
+
+                indicator.className = 'px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                indicator.innerHTML = '<i class="fa-solid fa-satellite-dish mr-1.5"></i> LIVE SYNC';
+            } catch (err) {
+                console.error('Live stage poll error:', err);
+                indicator.className = 'px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+                indicator.innerHTML = '<i class="fa-solid fa-rotate mr-1.5"></i> RETRYING';
+            } finally {
+                isPollingLive = false;
+            }
+        }
+
+        async function pollRosterStage(force = false) {
+            if (isPollingRoster) return;
+            if (!force && Date.now() - lastRosterSync < 3500) return;
+
+            isPollingRoster = true;
+            try {
+                const res = await fetch('/api/public/dataall', { cache: 'no-store' });
+                if (!res.ok) return;
+                const payload = await res.json();
+                if (Array.isArray(payload.players)) {
+                    cachedPlayers = payload.players;
+                    lastRosterSync = Date.now();
+                    const franchises = collectFranchises(cachedPlayers, latestLiveData.team?.teamName || '');
+                    renderFranchiseBoard(franchises);
+                }
+            } catch (err) {
+                console.error('Roster stage poll error:', err);
+            } finally {
+                isPollingRoster = false;
+            }
+        }
+
+        pollRosterStage(true).then(() => pollLiveStage());
+        setInterval(pollLiveStage, 600);
+        setInterval(() => pollRosterStage(false), 3500);
+    </script>
+</body>
+</html>

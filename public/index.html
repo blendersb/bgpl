@@ -242,36 +242,32 @@
                 </div>
             </a>
 
-            <!-- Button 3: Live Auction -->
-            <a href="#" class="glass-card rounded-2xl p-4 flex items-center space-x-3.5 hover:border-emerald-500/50 transition transform active:scale-95 shadow-xl group relative overflow-hidden">
+            
+            <!-- Button 3: Live Auction (YouTube Stream) -->
+            <a id="link-live-auction" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" class="glass-card rounded-2xl p-4 flex items-center space-x-3.5 hover:border-emerald-500/50 transition transform active:scale-95 shadow-xl group relative overflow-hidden">
                 <span class="absolute top-2 right-2 flex h-2 w-2">
                     <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                     <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
                 <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-500/20 to-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:bg-emerald-500 group-hover:text-slate-950 transition">
-                    <i class="fa-solid fa-gavel text-lg"></i>
+                    <i class="fa-brands fa-youtube text-lg"></i>
                 </div>
                 <div>
-                    <h4 class="font-black text-sm text-white group-hover:text-emerald-400 transition">Live Auction</h4>
-                    <p class="text-[11px] text-slate-400">Bidding Portal</p>
+                    <h4 id="title-live-auction" class="font-black text-sm text-white group-hover:text-emerald-400 transition">Live Auction</h4>
+                    <p id="sub-live-auction" class="text-[11px] text-slate-400">Watch on YouTube Live</p>
                 </div>
             </a>
 
-            <!-- Button 3: facebook follow -->
-            <a href="https://www.facebook.com/share/1AHgUJ96Ho/" class="glass-card rounded-2xl p-4 flex items-center space-x-3.5 hover:border-emerald-500/50 transition transform active:scale-95 shadow-xl group relative overflow-hidden">
-                <span class="absolute top-2 right-2 flex h-2 w-2">
-                    <!-- <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span> -->
-                    <!-- <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span> -->
-                </span>
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-500/20 to-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 group-hover:bg-indigo-500 group-hover:text-white transition">
-                    <!-- <i class="fa-solid fa-gavel text-lg"></i> -->
-                    <i class="fa-brands fa-square-facebook"></i>
-                </div>
-                <div>
-                    <h4 class="font-black text-sm text-white group-hover:text-emerald-400 transition">Follow on FB</h4>
-                    <p class="text-[11px] text-slate-400">Follow on facebook page</p>
-                </div>
-            </a>
+<!-- Button 4: Facebook Follow -->
+<a id="btn-social-facebook" href="https://www.facebook.com/share/1AHgUJ96Ho/" target="_blank" rel="noopener noreferrer" class="glass-card rounded-2xl p-4 flex items-center space-x-3.5 hover:border-emerald-500/50 transition transform active:scale-95 shadow-xl group relative overflow-hidden">
+    <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-500/20 to-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 group-hover:bg-indigo-500 group-hover:text-white transition">
+        <i class="fa-brands fa-square-facebook text-lg"></i>
+    </div>
+    <div>
+        <h4 id="title-social-facebook" class="font-black text-sm text-white group-hover:text-emerald-400 transition">Follow on FB</h4>
+        <p id="sub-social-facebook" class="text-[11px] text-slate-400">Follow on facebook page</p>
+    </div>
+</a>
 
             
         </div>
@@ -700,7 +696,103 @@
             document.getElementById("cd-secs").innerText = String(seconds).padStart(2, '0');
         }, 1000);
 
+        /////////// socil media follow button logic ///
+        async function applySocialLinks() {
+        try {
+            const res = await fetch('/api/social-links');
+            if (!res.ok) return;
+            const links = await res.json();
+            if (!Array.isArray(links)) return;
 
+            const mapConfig = [
+                {
+                    key: 'live_auction',
+                    anchorId: 'link-live-auction',
+                    titleId: 'title-live-auction',
+                    subId: 'sub-live-auction',
+                    inputUrlId: 'live-youtube-url',
+                    inputSubId: 'live-youtube-subtitle'
+                },
+                {
+                    key: 'facebook',
+                    anchorId: 'btn-social-facebook',
+                    titleId: 'title-social-facebook',
+                    subId: 'sub-social-facebook',
+                    inputUrlId: 'social-fb-url',
+                    inputSubId: 'social-fb-subtitle'
+                }
+            ];
+
+            for (const cfg of mapConfig) {
+                const item = links.find(l => l.key === cfg.key);
+                if (!item) continue;
+
+                const anchor = document.getElementById(cfg.anchorId);
+                if (anchor && item.url) anchor.href = item.url;
+
+                const titleEl = document.getElementById(cfg.titleId);
+                if (titleEl && item.label) titleEl.textContent = item.label;
+
+                const subEl = document.getElementById(cfg.subId);
+                if (subEl && item.subtitle) subEl.textContent = item.subtitle;
+
+                const inputUrl = document.getElementById(cfg.inputUrlId);
+                if (inputUrl) inputUrl.value = item.url || '';
+
+                const inputSub = document.getElementById(cfg.inputSubId);
+                if (inputSub) inputSub.value = item.subtitle || '';
+            }
+        } catch (err) {
+            console.error('Failed to sync social and live links:', err);
+        }
+    }
+
+    async function handleSaveSocialAndLiveLinks(event) {
+        event.preventDefault();
+
+        const payload = {
+            links: [
+                {
+                    key: 'live_auction',
+                    label: 'Live Auction',
+                    url: document.getElementById('live-youtube-url')?.value.trim(),
+                    subtitle: document.getElementById('live-youtube-subtitle')?.value.trim() || 'Watch on YouTube Live',
+                    isActive: true,
+                    order: 1
+                },
+                {
+                    key: 'facebook',
+                    label: 'Follow on FB',
+                    url: document.getElementById('social-fb-url')?.value.trim(),
+                    subtitle: document.getElementById('social-fb-subtitle')?.value.trim() || 'Follow on facebook page',
+                    isActive: true,
+                    order: 2
+                }
+            ]
+        };
+
+        const authToken = typeof token !== 'undefined' ? token : (localStorage.getItem('token') || '');
+        const res = await fetch('/api/admin/social-links', {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(authToken ? { 'Authorization': `Bearer ${authToken}` } : {})
+            },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+            if (typeof showAlert === 'function') showAlert(data.error || 'Failed to save links.', true);
+            return;
+        }
+
+        if (typeof showAlert === 'function') showAlert(data.message || 'Links saved!', false);
+        applySocialLinks();
+    }
+
+
+    applySocialLinks();
 
     </script>
     <script src="./static/js/common.js"></script>

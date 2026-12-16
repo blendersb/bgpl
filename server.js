@@ -17,61 +17,55 @@ const bcrypt = require('bcrypt');
 const { type } = require('os');
 
 
-// 1. MUST come first, before any rateLimit middleware
+// 1. Trust proxy first (required behind Nginx / Cloudflare / VPS reverse proxy)
 app.set('trust proxy', 1);
 
-// Strict limiter ONLY for login / registration / write routes
+// 2. Core security & body parsing
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(cors({ origin: process.env.CLIENT_URL || '*', credentials: true }));
+app.use(express.json({ limit: '15mb' }));
+app.use(mongoSanitize());
+app.use(xss());
+
+// 3. Dedicated route limiters
 const authOrWriteLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 100,
     message: { error: 'Too many requests from this IP. Please try again after 15 minutes.' },
     standardHeaders: true,
     legacyHeaders: false,
-    // Safety net: never block GET requests or live overlay polling
-    skip: (req) => req.method === 'GET' || req.originalUrl.startsWith('/api/auction/live')
+    skip: (req) => req.method === 'GET' || req.path.startsWith('/auction/live')
 });
 
-// Generous limiter for live overlay polling (e.g., 1 req/sec = ~60/min)
 const overlayPollLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute
     max: 120,
     message: { error: 'Overlay polling rate limit exceeded.' },
     standardHeaders: true,
-    legacyHeaders: false,
+    legacyHeaders: false
 });
 
-// 2. Apply ONLY to their intended paths (do NOT use app.use('/api', authOrWriteLimiter))
 app.use('/api/auction/live', overlayPollLimiter);
 app.use('/api/register/auth', authOrWriteLimiter);
-// ==========================================
-// 1. SECURITY & MIDDLEWARE CONFIGURATION
-// ==========================================
 
-// Set secure HTTP response headers (disables default Content Security Policy for inline Tailwind scripts)
-app.use(helmet({ contentSecurityPolicy: false }));
-
-// Enable CORS for client applications
-app.use(cors({ origin: process.env.CLIENT_URL || '*', credentials: true }));
-
-// Limit request body size to block memory allocation / payload bomb attacks
-app.use(express.json({ limit: '15mb' }));
-
-// Sanitize user inputs to prevent MongoDB NoSQL operator injection & XSS
-app.use(mongoSanitize());
-app.use(xss());
-
-// Global Rate Limiting (Prevents DDoS and bot spamming)
+// 4. General /api/ limiter (skips high-frequency auction & config routes)
 const SKIPPED_API_PREFIXES = [
     '/api/auction/live',
     '/api/bid-slabs',
     '/api/admin/bid-slabs',
-    '/api/admin/registrant'
+    '/api/admin/registrant',
+    '/api/social-links',
+    '/api/admin/social-links',
+    '/api/public/dataall'
 ];
+
 app.use('/api/', rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 200, // Limit each IP to 200 requests per 15 minutes
+    max: 600, // Enough headroom for active multi-tab admin & public usage
+    standardHeaders: true,
+    legacyHeaders: false,
     message: { error: 'Too many requests from this IP. Please try again after 15 minutes.' },
-    skip: (req) => SKIPPED_API_PREFIXES.some(prefix => req.originalUrl.startsWith(prefix))
+    skip: (req) => SKIPPED_API_PREFIXES.some((prefix) => req.originalUrl.startsWith(prefix))
 }));
 // Ensure the uploads directory exists
 const uploadDir = path.join(__dirname, 'public/uploads');
@@ -102,6 +96,8 @@ app.get('/edit-profile', (req, res) => res.sendFile(path.join(__dirname, 'public
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));
 app.get('/admin/dashboard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-dashboard2.html')));
 app.get('/auction', (req, res) => res.sendFile(path.join(__dirname, 'public', 'auction-overlay.html')));
+app.get('/projector', (req, res) => res.sendFile(path.join(__dirname, 'public', 'auction-projector.html')));
+
 // ==========================================
 // 2. DATABASE CONNECTION
 // ==========================================
@@ -289,6 +285,17 @@ const bidIncrementSlabSchema = new mongoose.Schema({
     order: { type: Number, default: 0 }
 });
 
+const socialLinkSchema = new mongoose.Schema({
+    key: { type: String, required: true, unique: true, trim: true, lowercase: true }, // 'live_auction', 'facebook'
+    label: { type: String, required: true, trim: true },
+    subtitle: { type: String, default: '', trim: true },
+    url: { type: String, required: true, trim: true },
+    isActive: { type: Boolean, default: true },
+    order: { type: Number, default: 0 }
+}, { timestamps: true });
+
+
+
 registrantSchema.pre('save', async function(next) {
     if (!this.isModified('password')) return next();
     this.password = await bcrypt.hash(this.password, 10);
@@ -304,7 +311,7 @@ const Committee = mongoose.model('Committee', committeeSchema);
 const Slide = mongoose.model('Slide', slideSchema);
 const FeeConfig = mongoose.model('FeeConfig', feesSchema);
 const BidIncrementSlab = mongoose.model('BidIncrementSlab', bidIncrementSlabSchema);
-
+const SocialLink = mongoose.model('SocialLink', socialLinkSchema);
 // ==========================================
 // 4. AUTHENTICATION & JWT MIDDLEWARE
 // ==========================================
@@ -384,6 +391,7 @@ app.get('/api/public/dataall', async (req, res) => {
         //const approvedPlayers = await Registrant.find({ status: 'Approved' }).select('-__v');
         const rules = await Rule.find().sort({ ruleNumber: 1 });
         const about = await About.findOne() || { title: 'About the League', content: 'The Bamundi Gram Premier League (BGPL) brings together local cricket talent...' };
+        const socialLinks = await SocialLink.find({ isActive: true }).sort({ order: 1 }).lean();
         // Build query filter based on request parameter
         let query = {};
         if (filter === 'Player') {
@@ -409,7 +417,7 @@ app.get('/api/public/dataall', async (req, res) => {
             spent,
         };
         });
-        res.json({ notices, matches, prizes, committee, slides, players: approvedPlayers, rules, about });
+        res.json({ notices, matches, prizes, committee, slides, players: approvedPlayers, rules, about, socialLinks });
     } catch (err) {
         res.status(500).json({ error: 'Could not fetch tournament data.' });
     }
@@ -1321,6 +1329,80 @@ app.put('/api/admin/bid-slabs', verifyAdminJwt, async (req, res) => {
         res.status(500).json({ error: 'Failed to save bid increment slabs.' });
     }
 });
+
+// Public: Fetch active social links for frontend buttons
+app.get('/api/social-links', async (req, res) => {
+    try {
+        const links = await SocialLink.find({ isActive: true }).sort({ order: 1 });
+        res.json(links);
+    } catch (err) {
+        console.error('Fetch social links error:', err);
+        res.status(500).json({ error: 'Failed to load social links.' });
+    }
+});
+
+function normalizeExternalUrl(rawUrl) {
+    const clean = String(rawUrl || '').trim();
+    if (!clean) return '';
+    return /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
+}
+
+app.get('/api/social-links', async (req, res) => {
+    try {
+        const links = await SocialLink.find({ isActive: true }).sort({ order: 1 });
+        res.json(links);
+    } catch (err) {
+        console.error('Fetch social links error:', err);
+        res.status(500).json({ error: 'Failed to load social links.' });
+    }
+});
+
+app.put('/api/admin/social-links', verifyAdminJwt, async (req, res) => {
+    try {
+        const incomingList = Array.isArray(req.body.links)
+            ? req.body.links
+            : [req.body];
+
+        const savedLinks = [];
+
+        for (const entry of incomingList) {
+            const key = String(entry.key || '').trim().toLowerCase();
+            const normalizedUrl = normalizeExternalUrl(entry.url);
+
+            if (!key || !normalizedUrl) {
+                return res.status(400).json({
+                    error: `Valid URL is required for "${key || 'link'}".`
+                });
+            }
+
+            const doc = await SocialLink.findOneAndUpdate(
+                { key },
+                {
+                    key,
+                    url: normalizedUrl,
+                    ...(entry.label !== undefined ? { label: String(entry.label).trim() } : {}),
+                    ...(entry.subtitle !== undefined ? { subtitle: String(entry.subtitle).trim() } : {}),
+                    ...(entry.isActive !== undefined ? { isActive: Boolean(entry.isActive) } : {}),
+                    ...(entry.order !== undefined ? { order: Number(entry.order) || 0 } : {})
+                },
+                { new: true, upsert: true, runValidators: true }
+            );
+
+            savedLinks.push(doc);
+        }
+
+        res.json({
+            success: true,
+            links: savedLinks,
+            link: savedLinks[0] || null,
+            message: 'Links saved successfully!'
+        });
+    } catch (err) {
+        console.error('Save social links error:', err);
+        res.status(500).json({ error: 'Failed to save links.' });
+    }
+});
+
 // Public Live Auction State for OBS Overlay
 app.get('/api/auction/live', async (req, res) => {
     res.set('Cache-Control', 'no-store');
