@@ -1,0 +1,3068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BGPL 2027 - Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen flex flex-col">
+    <!-- HEADER -->
+    <header class="bg-slate-800 border-b border-slate-700 p-4 sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <img src="../static/logo-n.png" alt="BGPL Logo" class="w-10 h-10 object-contain rounded-xl bg-slate-900/80 p-1 border border-amber-500/30 group-hover:border-amber-400 transition">
+                
+                <h1 class="text-xl font-extrabold text-amber-400">BGPL Admin Control Center</h1>
+            </div>
+            <div class="flex items-center space-x-3">
+                <a href="/" target="_blank" class="text-xs text-slate-300 bg-slate-700/50 px-3 py-1.5 rounded-lg hover:bg-slate-700"><i class="fa-solid fa-globe mr-1"></i> View Site</a>
+                <button onclick="logout()" class="bg-rose-500/20 text-rose-400 border border-rose-500/30 px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-rose-500 hover:text-white transition">Logout</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <main class="max-w-7xl w-full mx-auto p-4 space-y-6 flex-grow">
+        
+        <!-- ALERT BANNER -->
+        <!-- FLOATING TOP-RIGHT NOTIFICATION TOAST -->
+        <div id="alert-box" class="fixed top-5 right-5 z-50 hidden transition-all duration-300 transform translate-y-[-10%] opacity-0 max-w-sm p-4 rounded-xl shadow-2xl text-xs font-bold border backdrop-blur-md flex items-center space-x-3">
+            <!-- Icon or message placeholder -->
+            <span id="alert-icon"></span>
+            <span id="alert-text"></span>
+        </div>
+        <!-- ANALYTICS CARDS -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700"><p class="text-xs text-slate-400">Total Players</p><p id="stat-players" class="text-2xl font-black text-white mt-1">0</p></div>
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700"><p class="text-xs text-slate-400">Team Owners</p><p id="stat-owners" class="text-2xl font-black text-white mt-1">0</p></div>
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700"><p class="text-xs text-slate-400">Pending Approvals</p><p id="stat-pending" class="text-2xl font-black text-amber-400 mt-1">0</p></div>
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700"><p class="text-xs text-slate-400">Pending Edits</p><p id="stat-edits" class="text-2xl font-black text-emerald-400 mt-1">0</p></div>
+        </div>
+
+        <!-- NAVIGATION TABS -->
+        <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-3 text-sm font-bold">
+            <button onclick="switchTab('tab-registrants')" id="btn-tab-registrants" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 transition">Registrants & Approvals</button>
+            <button onclick="switchTab('tab-auction')" id="btn-tab-auction" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Auction Control</button>
+            <button onclick="switchTab('tab-payment-settings')" id="btn-tab-payment-settings" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Payment & Prize Settings</button>
+            <button onclick="switchTab('tab-notices')" id="btn-tab-notices" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Notices</button>
+            <button onclick="switchTab('tab-committee')" id="btn-tab-committee" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Committee & Matches</button>
+            <button onclick="switchTab('tab-about-rules')" id="btn-tab-about-rules" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">About & Rules</button>
+            <button onclick="switchTab('tab-bid-increment-rules')" id="btn-tab-bid-increment-rules" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Bid Increment Rules</button></div>
+
+        <!-- TAB 1: REGISTRANTS & EDIT APPROVALS + ADD PLAYER/OWNER -->
+        <div id="tab-registrants" class="space-y-6 admin-tab">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-800 p-4 rounded-xl border border-slate-700">
+                <div>
+                    <h3 class="text-lg font-bold text-white">Registrants & Profile Edits Queue</h3>
+                    <p class="text-xs text-slate-400">Review sign-ups or manually add players/owners.</p>
+                </div>
+                <button onclick="openAddModal()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition"><i class="fa-solid fa-plus mr-1"></i> Add Player / Owner</button>
+          
+                <!-- <div class="relative w-full md:w-72">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400"><i class="fa-solid fa-search"></i></span>
+                    <input type="text" id="directory-search" oninput="renderRegistrantsTable()" placeholder="Search participant..." class="w-full bg-slate-950 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400 shadow-inner">
+                </div> -->
+            </div>
+
+            <div class="bg-slate-800 rounded-xl p-4 border border-slate-700 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <!--------filter  -->
+                    <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3.5 mb-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 text-xs text-slate-400">
+                                <span class="font-bold text-slate-200 uppercase tracking-wider">Directory Filters</span>
+                                <span id="registrants-count" class="bg-slate-800 text-amber-400 px-2.5 py-0.5 rounded-full font-bold">0 shown</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="resetRegistrantFilters()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                                    <i class="fa-solid fa-rotate-left mr-1"></i> Reset
+                                </button>
+                                <button type="button" onclick="exportRegistrantsCSV()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-3.5 py-1.5 rounded-lg transition">
+                                    <i class="fa-solid fa-file-export mr-1"></i> Export CSV
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 text-xs">
+                            <!-- Role Filter (Player / Team Owner / Both) -->
+                            <select id="filter-role" onchange="renderRegistrantsTable()" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400">
+                                <option value="">All Roles</option>
+                                <option value="Player">Player</option>
+                                <option value="Team Owner">Team Owner</option>
+                                <option value="Both">Both (Player + Owner)</option>
+                            </select>
+
+                            <!-- Registration Status -->
+                            <select id="filter-status" onchange="renderRegistrantsTable()" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400">
+                                <option value="">All Statuses</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Approved">Approved</option>
+                                <option value="Rejected">Rejected</option>
+                            </select>
+
+                            <!-- Payment Verified -->
+                            <select id="filter-payment-verified" onchange="renderRegistrantsTable()" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400">
+                                <option value="">Payment: All</option>
+                                <option value="true">Payment Verified</option>
+                                <option value="false">Payment Pending</option>
+                            </select>
+
+                            <!-- Auction Status -->
+                            <select id="filter-auction-status" onchange="renderRegistrantsTable()" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400">
+                                <option value="">Auction: All</option>
+                                <option value="Unsold">Unsold</option>
+                                <option value="Bidding">Bidding</option>
+                                <option value="Sold">Sold</option>
+                            </select>
+
+                            <!-- Assigned Team (for players) -->
+                            <select id="filter-assigned-team" onchange="renderRegistrantsTable()" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400">
+                                <option value="">Assigned Team: All</option>
+                            </select>
+
+                            <!-- Owner Team Name -->
+                            <select id="filter-owner-team-name" onchange="renderRegistrantsTable()" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400">
+                                <option value="">Owner Team Name: All</option>
+                            </select>
+
+                            <!-- Search input (kept compatible with #directory-search) -->
+                            <input id="directory-search" type="text" oninput="renderRegistrantsTable()" placeholder="Search ID, name, team..." class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-400" />
+                        </div>
+                    </div>
+                    <!--filter end -->
+                    <table class="w-full text-left text-sm text-slate-300">
+                        <thead class="bg-slate-900 text-xs uppercase text-slate-400">
+                            <tr>
+                                <th class="p-3">ID</th>
+                                <th class="p-3">Name / Role</th>
+                                <th class="p-3">Phone / Email</th>
+                                <th class="p-3">Status</th>
+                                <th class="p-3">Payment Verified</th>
+                                <th class="p-3">Payment Proof</th>
+                                <th class="p-3">Details</th>
+                                <th class="p-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="registrants-table" class="divide-y divide-slate-700"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: AUCTION CONTROL CENTER -->
+        <!-- TAB 2: AUCTION CONTROL CENTER -->
+<div id="tab-auction" class="space-y-6 admin-tab hidden">
+    <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-4">
+        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+            <div>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <h3 class="text-lg font-bold text-white">Player Auction &amp; Bidding Manager</h3>
+                    <span id="auction-count" class="bg-slate-900 border border-slate-700 text-amber-400 text-xs font-bold px-2.5 py-0.5 rounded-full">0 players</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">Click any player to launch the 1-Click Franchise Bidding Room or edit inline.</p>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="resetAuctionFilters()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold px-3 py-2 rounded-xl text-xs transition">
+                    <i class="fa-solid fa-rotate-left mr-1"></i> Reset
+                </button>
+                <button type="button" onclick="exportAuctionCSV()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3.5 py-2 rounded-xl text-xs transition">
+                    <i class="fa-solid fa-file-export mr-1"></i> Export CSV
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <!-- Auction Status Filter -->
+            <select id="auction-filter-status" onchange="renderAuctionTable()" class="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="">Auction Status: All</option>
+                <option value="Unsold">Unsold</option>
+                <option value="Bidding">Bidding</option>
+                <option value="Sold">Sold</option>
+            </select>
+
+            <!-- Assigned Team Filter -->
+            <select id="auction-filter-team" onchange="renderAuctionTable()" class="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="">Assigned Team: All</option>
+                <option value="None">Unassigned (None)</option>
+            </select>
+
+            <!-- Multi-field Search -->
+            <div class="relative sm:col-span-2">
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <i class="fa-solid fa-search"></i>
+                </span>
+                <input
+                    type="text"
+                    id="auction-table-search"
+                    oninput="renderAuctionTable()"
+                    placeholder="Search by name, player ID, email, phone, or team..."
+                    class="w-full bg-slate-950 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400 shadow-inner"
+                >
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-slate-800 rounded-xl p-4 border border-slate-700 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm text-slate-300">
+                <thead class="bg-slate-900 text-xs uppercase text-slate-400">
+                    <tr>
+                        <th class="p-3">Photo</th>
+                        <th class="p-3">Player Id</th>
+                        <th class="p-3">Player Name</th>
+                        <th class="p-3">Base Price (₹)</th>
+                        <th class="p-3">Auction Status</th>
+                        <th class="p-3">Sold Price (₹)</th>
+                        <th class="p-3">Assigned Team</th>
+                        <th class="p-3">Team Designation</th>
+                        <th class="p-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="auction-table" class="divide-y divide-slate-700"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- LIVE 1-CLICK AUCTION ROOM MODAL -->
+<div id="auction-room-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-5xl shadow-2xl overflow-hidden my-auto">
+        <!-- Modal Top Header -->
+        <div class="bg-slate-950 px-5 py-3.5 border-b border-slate-800 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+                <h3 class="text-sm sm:text-base font-extrabold uppercase tracking-wider text-white">Live Auction Room</h3>
+                <span id="modal-auction-status-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400">BIDDING</span>
+            </div>
+            <button type="button" onclick="closeAuctionModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="p-4 sm:p-6 space-y-5 max-h-[86vh] overflow-y-auto">
+            <!-- Player Spotlight Card -->
+            <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-center justify-between gap-5">
+                <div class="flex items-center gap-4 w-full md:w-auto">
+                    <img id="modal-player-photo" src="" alt="Player" class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-amber-400/70 bg-slate-800 flex-shrink-0 shadow-lg">
+                    <div class="space-y-1 min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span id="modal-player-id" class="bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-xs font-extrabold px-2.5 py-0.5 rounded-md">BGPL-000</span>
+                            <span id="modal-player-category" class="bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold px-2.5 py-0.5 rounded-md">All-Rounder</span>
+                        </div>
+                        <h4 id="modal-player-name" class="text-xl sm:text-2xl font-black text-white uppercase truncate">PLAYER NAME</h4>
+                        <p id="modal-player-location" class="text-xs sm:text-sm text-slate-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-location-dot text-rose-400"></i>
+                            <span>Location</span>
+                        </p>
+                        <p id="modal-player-meta" class="text-xs text-slate-500">Base Price: ₹500</p>
+                    </div>
+                </div>
+
+                <!-- Live Current Bid Box -->
+                <div class="w-full md:w-auto bg-slate-900 border border-amber-500/30 rounded-2xl px-5 py-3.5 text-center md:text-right flex-shrink-0">
+                    <p class="text-[11px] font-bold uppercase tracking-widest text-slate-400">Current Bid</p>
+                    <p id="modal-current-bid" class="text-3xl sm:text-4xl font-black text-amber-400 tracking-tight my-0.5">₹500</p>
+                    <div class="flex items-center justify-center md:justify-end gap-1.5 text-xs font-bold text-emerald-400">
+                        <i class="fa-solid fa-crown text-amber-400"></i>
+                        <span id="modal-leading-team">Awaiting First Bid</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Controls Row -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <button type="button" onclick="clearAuctionModalBid()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs transition">
+                    <i class="fa-solid fa-rotate-left mr-1"></i> Clear
+                </button>
+                <button type="button" onclick="undoAuctionModalBid()" class="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-bold py-2.5 px-3 rounded-xl text-xs transition">
+                    <i class="fa-solid fa-reply mr-1"></i> Undo
+                </button>
+                <select id="modal-designation" class="bg-slate-950 border border-slate-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs focus:outline-none focus:border-amber-400">
+                    <option value="Player">Role: Player</option>
+                    <option value="Captain">Role: Captain</option>
+                    <option value="Vice-Captain">Role: Vice-Captain</option>
+                    <option value="Mentor">Role: Mentor</option>
+                </select>
+                <button type="button" onclick="finalizeAuctionModal('Sold')" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2.5 px-3 rounded-xl text-xs uppercase tracking-wider transition shadow-lg shadow-emerald-500/20">
+                    <i class="fa-solid fa-gavel mr-1"></i> SOLD
+                </button>
+                <button type="button" onclick="finalizeAuctionModal('Unsold')" class="bg-rose-500/20 hover:bg-rose-500 border border-rose-500/40 text-rose-300 hover:text-white font-bold py-2.5 px-3 rounded-xl text-xs uppercase tracking-wider transition">
+                    <i class="fa-solid fa-ban mr-1"></i> UNSOLD
+                </button>
+            </div>
+
+            <!-- 1-Click Team Bidding Grid -->
+            <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-bolt text-amber-400"></i>
+                        <h4 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white">1-Click Team Bidding (+₹100)</h4>
+                    </div>
+                    <span id="modal-next-bid-label" class="text-xs font-extrabold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg">
+                        Next Bid: ₹500
+                    </span>
+                </div>
+
+                <div id="modal-teams-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <!-- Populated dynamically with franchise teams & owners -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+ <!-- TAB 3: payment-settings CENTER -->
+    <div id="tab-payment-settings" class="space-y-6 admin-tab hidden">
+        <!-- GRID CONTAINER FOR 2-COLUMN DESKTOP LAYOUT -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <!-- ADMIN PAYMENT & FEE SETTINGS TAB -->
+        
+            <div class="bg-slate-800 rounded-xl p-4 border border-slate-700 overflow-hidden">
+                <div class="overflow-x-auto">
+                <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-qrcode mr-2 text-emerald-400"></i> Registration Fees & Payment QR Setup</h3>
+                <form onsubmit="handleSaveConfig(event)" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Player Fee (₹)</label>
+                            <input type="number" id="admin-player-fee" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Owner Fee (₹)</label>
+                            <input type="number" id="admin-owner-fee" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Both Fee (₹)</label>
+                            <input type="number" id="admin-both-fee" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">UPI ID (e.g., merchant@upi)</label>
+                        <input type="text" id="admin-upi-id" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Upload New Payment QR Image (Local File)</label>
+                        <input type="file" id="admin-qr-file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-500 file:text-slate-950">
+                    </div>
+
+                    <button type="submit" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-xs transition">Save Payment Settings</button>
+                </form>
+                    </div>
+            </div>
+        
+            <!-- DYNAMIC PRIZE MANAGEMENT PANEL -->
+                <div class="bg-slate-800 rounded-xl p-4 border border-slate-700 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <div class="flex justify-between items-center border-b border-slate-700 pb-4">
+                            <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-trophy mr-2 text-amber-400"></i> Manage Tournament Prizes</h3>
+                            <button onclick="openPrizeModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition">
+                                <i class="fa-solid fa-plus mr-1"></i> Add New Prize
+                            </button>
+                        </div>
+
+                        <!-- Prizes Table -->
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs text-slate-300">
+                                <thead class="bg-slate-900/80 text-slate-400 uppercase text-[10px]">
+                                    <tr>
+                                        <th class="p-3">Sequence</th>
+                                        <th class="p-3">Prize Title</th>
+                                        <th class="p-3">Amount (₹)</th>
+                                        <th class="p-3">Perks / Description</th>
+                                        <th class="p-3 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-prizes-table" class="divide-y divide-slate-700/60">
+                                    <!-- Populated dynamically via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+            </div>
+        </div>
+    </div>
+    
+        <!-- TAB 3: NOTICES MANAGER -->
+        <div id="tab-notices" class="space-y-6 admin-tab hidden">
+             <div class="bg-slate-800 rounded-xl p-4 border border-slate-700 overflow-hidden">
+                <div class="overflow-x-auto">
+                <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-bullhorn mr-2 text-amber-400"></i> Publish Notice</h3>
+                <form onsubmit="handleCreateNotice(event)" class="space-y-3">
+                    <input type="text" id="notice-title" placeholder="Notice Title (e.g. Match Schedule Update)" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                    <textarea id="notice-content" placeholder="Write notice content here..." required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm h-28 focus:outline-none focus:border-amber-400"></textarea>
+                    <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-xs transition">Publish Notice</button>
+                </form>
+                </div>
+            </div>
+            <div class="bg-slate-800 rounded-xl p-4 border border-slate-700 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <div id="notices-list" class="space-y-6 max-w-2xl"></div>
+                </div>
+            </div>
+            
+        </div>
+
+        <!-- TAB 4: COMMITTEE & MATCHES SETUP -->
+        <div id="tab-committee" class="space-y-6 admin-tab hidden">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Add / Edit Committee Member Form -->
+                <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
+                    <h3 id="comm-form-title" class="text-lg font-bold text-white"><i class="fa-solid fa-user-tie mr-2 text-blue-400"></i> Add Committee Member</h3>
+                    <form onsubmit="handleSaveCommittee(event)" class="space-y-3" enctype="multipart/form-data">
+                        <input type="hidden" id="comm-id">
+                        <input type="text" id="comm-name" placeholder="Full Name" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                        <input type="text" id="comm-designation" placeholder="Designation (e.g. Chief Organizer)" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                        <input type="tel" id="comm-phone" placeholder="Phone Number" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                        
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Member Photo (Local File)</label>
+                            <input type="file" id="comm-photo-file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700">
+                        </div>
+
+                        <div class="flex space-x-2 pt-2">
+                            <button type="submit" id="comm-submit-btn" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition">Add Member</button>
+                            <button type="button" id="comm-cancel-btn" onclick="resetCommitteeForm()" class="hidden bg-slate-700 hover:bg-slate-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition">Cancel</button>
+                        </div>
+                    </form>
+                    <!-- Committee Members Table List -->
+                    <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
+                        <h3 class="text-base font-bold text-white"><i class="fa-solid fa-users mr-2 text-amber-400"></i> Existing Committee Members</h3>
+                        <!-- <div class="overflow-x-auto"> -->
+                            <table class="w-full text-left text-xs text-slate-300">
+                                <thead class="bg-slate-900 text-slate-400 uppercase text-[10px]">
+                                    <tr>
+                                        <th class="p-3">Name</th>
+                                        <th class="p-3">Designation</th>
+                                        <th class="p-3">Phone</th>
+                                        <th class="p-3 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-committee-table" class="divide-y divide-slate-700">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Schedule Match Fixture (Retained as is) -->
+                <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
+                    <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-calendar-days mr-2 text-indigo-400"></i> Schedule Match Fixture</h3>
+                    <form onsubmit="handleCreateMatch(event)" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="match-teama" placeholder="Team A Name" required class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                            <input type="text" id="match-teamb" placeholder="Team B Name" required class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                        </div>
+                        <input type="text" id="match-venue" placeholder="Venue Ground Name" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                        <input type="datetime-local" id="match-date" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                        <button type="submit" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition">Schedule Match</button>
+                    </form>
+                </div>
+            </div>
+
+            
+        </div>
+
+        <!-- TAB 5: ABOUT & RULES MANAGER -->
+    <div id="tab-about-rules" class="space-y-6 admin-tab hidden">
+    <!-- GRID CONTAINER FOR 2-COLUMN DESKTOP LAYOUT -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        
+        <!-- EDIT ABOUT SECTION -->
+        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
+            <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-circle-info mr-2 text-indigo-400"></i> Update About Section</h3>
+            <form onsubmit="handleSaveAbout(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Section Title</label>
+                    <input type="text" id="about-title" placeholder="About the League" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Description</label>
+                    <textarea id="about-content" placeholder="Write description about BGPL..." required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm h-32"></textarea>
+                </div>
+                <button type="submit" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition">Save About Details</button>
+            </form>
+        </div>
+
+        <!-- RULES MANAGEMENT -->
+        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-gavel mr-2 text-amber-400"></i> Rules & Guidelines</h3>
+                <button onclick="openAddRuleModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition"><i class="fa-solid fa-plus mr-1"></i> Add Rule</button>
+            </div>
+            <!-- Changed to a single column list inside the grid for balanced alignment -->
+            <div id="rules-admin-list" class="space-y-3 max-h-[400px] overflow-y-auto pr-1">
+                <!-- Rules cards rendered dynamically -->
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<div id="tab-bid-increment-rules" class="space-y-6 admin-tab hidden">
+    <!-- BID INCREMENT SLABS MANAGEMENT -->
+    <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4 lg:col-span-2">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div>
+                <h3 class="text-lg font-bold text-white">
+                    <i class="fa-solid fa-arrow-up-right-dots mr-2 text-emerald-400"></i> Auction Bid Increment Slabs
+                </h3>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    Configure how much each team click adds based on the current bid price (leave Max Price blank for unlimited).
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="addBidSlabRow()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition">
+                    <i class="fa-solid fa-plus mr-1"></i> Add Range
+                </button>
+                <button type="button" onclick="saveBidSlabs()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition">
+                    <i class="fa-solid fa-check mr-1"></i> Save Slabs
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-slate-900 uppercase text-slate-400">
+                    <tr>
+                        <th class="p-3">From Price (₹)</th>
+                        <th class="p-3">Up To Price (₹)</th>
+                        <th class="p-3">Add Per Click (+₹)</th>
+                        <th class="p-3 text-right">Remove</th>
+                    </tr>
+                </thead>
+                <tbody id="bid-slabs-tbody" class="divide-y divide-slate-700">
+                    <!-- Rendered dynamically -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+    <!-- MODAL: ADD / EDIT RULE -->
+    <div id="rule-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex justify-center items-center z-50 p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center">
+                <h3 id="rule-modal-title" class="text-lg font-bold text-amber-400">Add Tournament Rule</h3>
+                <button onclick="closeRuleModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+            </div>
+            <form id="rule-form" onsubmit="handleSaveRule(event)" class="space-y-3">
+                <input type="hidden" id="modal-rule-id">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Rule Number</label>
+                    <input type="number" id="modal-rule-num" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Rule Title</label>
+                    <input type="text" id="modal-rule-title" required placeholder="e.g. Player Verification" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Description</label>
+                    <textarea id="modal-rule-desc" required placeholder="Rule details..." class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-white text-sm h-24"></textarea>
+                </div>
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" onclick="closeRuleModal()" class="bg-slate-800 text-slate-300 px-4 py-2 rounded-xl text-xs font-bold">Cancel</button>
+                    <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-5 py-2 rounded-xl text-xs font-bold">Save Rule</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    </main>
+
+    <!-- MODAL: ADD / EDIT REGISTRANT (PLAYER OR TEAM OWNER) -->
+    <div id="registrant-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <!-- Scrollable Modal Box -->
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl p-6 sm:p-8 custom-scrollbar">
+        
+        <!-- Modal Header -->
+        <div class="flex justify-between items-center pb-4 mb-4 border-b border-slate-800">
+            <div>
+                <h3 id="modal-title" class="text-lg font-black text-white">Registrant Details</h3>
+                
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white p-2 rounded-xl bg-slate-800/50 hover:bg-slate-800 transition">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+
+        <!-- Scrollable Form Content -->
+        <form id="registration-form" onsubmit="handleRegistration(event)" class="space-y-4">
+            <input type="hidden" id="reg-id">
+            
+            <!-- Full Name -->
+            <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Full Name *</label>
+                <input type="text" id="reg-name" required placeholder="Enter full name" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Create Password *</label>
+                <input type="password" id="reg-password" required placeholder="Choose a secure password for future edits" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+            </div>
+
+            <!-- Role Selection -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Role *</label>
+                    <select id="reg-role" onchange="toggleRoleFields()" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                        <option value="Player">Player</option>
+                        <option value="Team Owner">Team Owner</option>
+                        <!-- <option value="Both">Both</option> -->
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Age *</label>
+                    <input type="number" id="reg-age" required min="10" max="70" placeholder="e.g. 24" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                </div>
+                
+            </div>
+
+            <!-- Phone & Aadhaar -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Phone Number *</label>
+                    <input type="tel" id="reg-phone" required placeholder="10-digit mobile number" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Aadhaar Number *</label>
+                    <input type="text" id="reg-aadhaar" required placeholder="XXXX XXXX XXXX" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Email Address *</label>
+                <input type="email" id="reg-email" required placeholder="Enter email address" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+            </div>
+
+            <!-- PLAYER SPECIFIC FIELDS -->
+            <div id="player-spec-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Player Category *</label>
+                    <select id="reg-category" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                        <option value="Batsman">Batsman</option>
+                        <option value="Bowler">Bowler</option>
+                        <option value="All-Rounder">All-Rounder</option>
+                        <option value="Wicket-Keeper">Wicket-Keeper</option>
+                        <option value="Wicket-Keeper + Batsman">Wicket-Keeper + Batsman</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Batting / Bowling Style *</label>
+                    <select id="reg-style" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                        <option value="Right-Handed">Right-Handed</option>
+                        <option value="Left-Handed">Left-Handed</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Jersey Size</label>
+                    <select id="reg-jersey-size" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                        <option value="S">S</option>
+                        <option value="M">M</option>
+                        <option value="L">L</option>
+                        <option value="XL">XL</option>
+                        <option value="XXL">XXL</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- owner-spec-fields -->
+            <div id="owner-spec-fields">
+                <label class="block text-xs font-bold text-slate-300 mb-1">Team Name *</label>
+                <input type="text" id="reg-team-name" placeholder="Enter your team name" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+            </div>
+
+            <!-- Address & Description -->
+            <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Address / Village *</label>
+                <input type="text" id="reg-address" required placeholder="Full residential address" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Player Bio / Description</label>
+                <textarea id="reg-description" placeholder="Brief details about cricketing experience, previous teams, etc." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm h-20 focus:outline-none focus:border-amber-400"></textarea>
+            </div>
+
+            <!-- LOCAL FILE UPLOADS -->
+            <div class="space-y-4 pt-2 border-t border-slate-800">
+                <div id="photo-upload-group">
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Upload Photo (Local File) *</label>
+                    <input type="file" id="reg-photo-file" accept="image/*" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-500 file:text-slate-950 hover:file:bg-amber-400">
+                    <p id="current-photo-status" class="text-[10px] text-slate-400 mt-1"></p>
+                </div>
+                <div id="aadhar-upload-group">
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Upload Aadhar (Both Side in Same Page)*</label>
+                    <input type="file" id="reg-aadhar-file" required accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-500 file:text-slate-950 hover:file:bg-amber-400">
+                    <p id="current-aadhar-photo-status" class="text-[10px] text-slate-400 mt-1"></p>
+                    
+                </div>
+
+                <div id="team-logo-upload-group" class="hidden">
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Upload Team Logo (Local File) *</label>
+                    <input type="file" id="reg-logo-file" accept="image/*" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-500 file:text-white hover:file:bg-indigo-400">
+                    <p id="current-logo-status" class="text-[10px] text-slate-400 mt-1"></p>
+                    
+                </div>
+
+
+                <!-- PAYMENT & FEE BOX -->
+                <!-- <div class="bg-slate-950/80 border border-slate-800 p-5 rounded-2xl space-y-4">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-xs text-slate-400">Required Registration Fee</p>
+                            <h4 id="fee-amount" class="text-2xl font-black text-amber-400">₹--</h4>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-[10px] text-slate-400">Pay via any UPI App</p>
+                            <p id="display-upi-id" class="text-xs font-bold text-emerald-400">Loading UPI...</p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center gap-4 pt-3 border-t border-slate-800">
+                        <div class="w-32 h-32 bg-slate-900 p-2 rounded-xl border border-slate-800 flex items-center justify-center flex-shrink-0">
+                            <img id="qr-code-img" src="" alt="Payment QR Code" class="w-full h-full object-contain rounded-lg">
+                        </div>
+                        <div class="space-y-1.5 flex-1 text-xs text-slate-300 text-center sm:text-left">
+                            <p class="font-bold text-white">How to pay:</p>
+                            <p>1. Scan the QR code using Google Pay, PhonePe, Paytm, or BHIM.</p>
+                            <p>2. Complete the payment corresponding to your role fee.</p>
+                            <p>3. Upload your payment screenshot below to submit verification.</p>
+                            <a id="upi-deeplink" href="#" class="inline-block mt-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950 font-bold px-4 py-2 rounded-xl transition">
+                                <i class="fa-solid fa-mobile-screen-button mr-1"></i> Pay via UPI App
+                            </a>
+                        </div>
+                    </div>
+                </div> -->
+                <!-- Payment Screenshot Upload (Hidden if paymentVerified is true) -->
+                     <div id="reg-qr" class=" bg-slate-900/80 border border-slate-700 p-5 rounded-2xl space-y-4">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <p class="text-xs text-slate-400">Required Registration Fee</p>
+                                <h4 id="fee-amount" class="text-2xl font-black text-amber-400">₹--</h4>
+                            </div>
+                            
+                        </div>
+                     </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Upload Payment Screenshot (Local File) *</label>
+                    <input type="file" id="reg-payment-file" accept="image/*" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-500 file:text-slate-950 hover:file:bg-emerald-400">
+                    <p id="current-payment-status" class="text-[10px] text-slate-400 mt-1"></p>
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="pt-2">
+                <button type="submit" class="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black py-3.5 rounded-xl shadow-lg transition transform active:scale-95">
+                    Submit Registration
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+    <!-- PRIZE EDIT/ADD MODAL -->
+    <div id="prize-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-2xl">
+            <h3 id="modal-title" class="text-base font-bold text-white">Add Prize Category</h3>
+            <form onsubmit="handleSavePrize(event)" class="space-y-4">
+                <input type="hidden" id="prize-id">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Prize Title *</label>
+                    <input type="text" id="prize-title" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Amount (₹) *</label>
+                    <input type="number" id="prize-amount" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Perks / Trophies</label>
+                    <input type="text" id="prize-perks" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Display Order</label>
+                    <input type="number" id="prize-order" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                </div>
+                <div class="flex space-x-3 pt-2">
+                    <button type="submit" class="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition">Save Prize</button>
+                    <button type="button" onclick="closePrizeModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-xs transition">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+<!-- GLOBAL DETAILS MODAL -->
+<div id="details-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-2xl p-6 shadow-2xl space-y-5 relative">
+        <button onclick="closeDetailsModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 w-8 h-8 rounded-full flex items-center justify-center transition">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div id="modal-content" class="space-y-4 pt-2">
+            <!-- Dynamically populated content goes here -->
+        </div>
+    </div>
+</div>
+    <!-- JAVASCRIPT LOGIC -->
+<script>
+    const token = localStorage.getItem('BGPL_JWT');
+    if (!token) window.location.href = '/admin';
+
+    let allRegistrants = [];
+
+    function logout() {
+        localStorage.removeItem('BGPL_JWT');
+        window.location.href = '/admin';
+    }
+
+    let alertTimeout = null;
+
+    function showAlert(msg, isError = false) {
+        const box = document.getElementById('alert-box');
+        const textEl = document.getElementById('alert-text');
+        const iconEl = document.getElementById('alert-icon');
+
+        // Clear any existing timeout so quick successive alerts don't clip early
+        if (alertTimeout) clearTimeout(alertTimeout);
+
+        // Set styling and icons based on state
+        if (isError) {
+            box.className = "fixed top-5 right-5 z-50 transition-all duration-300 transform translate-y-0 opacity-100 max-w-sm p-4 rounded-xl shadow-2xl text-xs font-bold border bg-rose-950/90 border-rose-500/40 text-rose-300 flex items-center space-x-3 shadow-rose-950/50";
+            iconEl.innerHTML = `<i class="fa-solid fa-circle-exclamation text-rose-400 text-sm"></i>`;
+        } else {
+            box.className = "fixed top-5 right-5 z-50 transition-all duration-300 transform translate-y-0 opacity-100 max-w-sm p-4 rounded-xl shadow-2xl text-xs font-bold border bg-emerald-950/90 border-emerald-500/40 text-emerald-300 flex items-center space-x-3 shadow-emerald-950/50";
+            iconEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 text-sm"></i>`;
+        }
+
+        textEl.innerText = msg;
+        box.classList.remove('hidden');
+
+        // Automatically hide after 4 seconds with a smooth fade-out
+        alertTimeout = setTimeout(() => {
+            box.classList.add('opacity-0', 'translate-y-[-10%]');
+            setTimeout(() => {
+                box.classList.add('hidden');
+            }, 300); // Matches transition duration
+        }, 4000);
+    }
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.admin-tab').forEach(el => el.classList.add('hidden'));
+        document.getElementById(tabId).classList.remove('hidden');
+
+        ['btn-tab-registrants', 'btn-tab-auction', 'btn-tab-notices', 'btn-tab-committee', 'btn-tab-payment-settings','btn-tab-about-rules','btn-tab-bid-increment-rules',].forEach(btnId => {
+            const btn = document.getElementById(btnId);
+            btn.className = 'px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+        });
+        document.getElementById(`btn-${tabId}`).className = 'px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold transition';
+    }
+    let tournamentConfig = { playerFee: 500, ownerFee: 2000, bothFee: 2500, upiId: 'bgpl2027@upi', qrCodeUrl: '' };
+
+    // Fetch config on load
+    fetch('/api/public/config')
+        .then(res => res.json())
+        .then(data => {
+            if (data) {
+                tournamentConfig = data;
+                //document.getElementById('display-upi-id').innerText = data.upiId || 'bgpl2027@upi';
+                // if (data.qrCodeUrl) {
+                //     document.getElementById('qr-code-img').src = data.qrCodeUrl;
+                // }
+                toggleRoleFields(); // Refresh fee values
+            }
+        });
+    async function loadAdminData() {
+        try {
+            // Analytics
+            const resAn = await fetch('/api/admin/analytics', { headers: { 'Authorization': `Bearer ${token}` } });
+            if (resAn.ok) {
+                const an = await resAn.json();
+                document.getElementById('stat-players').innerText = an.registrations.totalPlayers;
+                document.getElementById('stat-owners').innerText = an.registrations.totalOwners;
+                document.getElementById('stat-pending').innerText = an.registrations.pendingApprovals;
+                document.getElementById('stat-edits').innerText = an.registrations.pendingEditsCount;
+            }
+
+            // Registrants & Auction List
+            const resReg = await fetch('/api/admin/registrants', { headers: { 'Authorization': `Bearer ${token}` } });
+            if (resReg.ok) {
+                allRegistrants = await resReg.json();
+                renderRegistrantsTable();
+                renderAuctionTable();
+            }
+
+            //Notices
+            // const resPub = await fetch('/api/public/data');
+            // if (resPub.ok) {
+            //     const pub = await resPub.json();
+            //     document.getElementById('notices-list').innerHTML = pub.notices.map(n => `
+            //         <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 flex justify-between items-center">
+            //             <div>
+            //                 <h4 class="font-bold text-white text-sm">${n.title}</h4>
+            //                 <p class="text-xs text-slate-400 mt-1">${n.content}</p>
+            //             </div>
+            //             <button onclick="deleteNotice('${n._id}')" class="text-rose-400 hover:text-rose-300 p-2"><i class="fa-solid fa-trash text-xs"></i></button>
+            //         </div>
+            //     `).join('') || '<p class="text-xs text-slate-400">No active notices.</p>';
+            // }
+        } catch (err) {
+            console.error("Failed to load admin data:", err);
+        }
+    }
+//////// updated on 22/11/26 //////
+    let latestFilteredRegistrants = [];
+
+    function populateTeamFilterOptions() {
+        const assignedSelect = document.getElementById('filter-assigned-team');
+        const ownerTeamSelect = document.getElementById('filter-owner-team-name');
+        if (!assignedSelect || !ownerTeamSelect || !Array.isArray(allRegistrants)) return;
+
+        const prevAssigned = assignedSelect.value;
+        const prevOwnerTeam = ownerTeamSelect.value;
+
+        const assignedTeams = [...new Set(
+            allRegistrants
+                .map(r => (r.assignedTeam || '').trim())
+                .filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b));
+
+        const ownerTeams = [...new Set(
+            allRegistrants
+                .filter(r => r.role === 'Team Owner' || r.role === 'Both')
+                .map(r => (r.teamName || '').trim())
+                .filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b));
+
+        assignedSelect.innerHTML =
+            `<option value="">Assigned Team: All</option>` +
+            `<option value="__NONE__">Unassigned / None</option>` +
+            assignedTeams.map(t => `<option value="${escapeHtmlAttr(t)}">${escapeHtmlText(t)}</option>`).join('');
+
+        ownerTeamSelect.innerHTML =
+            `<option value="">Owner Team Name: All</option>` +
+            ownerTeams.map(t => `<option value="${escapeHtmlAttr(t)}">${escapeHtmlText(t)}</option>`).join('');
+
+        if ([...assignedSelect.options].some(o => o.value === prevAssigned)) {
+            assignedSelect.value = prevAssigned;
+        }
+        if ([...ownerTeamSelect.options].some(o => o.value === prevOwnerTeam)) {
+            ownerTeamSelect.value = prevOwnerTeam;
+        }
+    }
+
+    function escapeHtmlText(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function escapeHtmlAttr(str) {
+        return escapeHtmlText(str).replace(/"/g, '&quot;');
+    }
+
+    function getFilteredRegistrants() {
+        const searchEl = document.getElementById('directory-search');
+        const query = (searchEl ? searchEl.value : '').trim().toLowerCase();
+
+        const roleFilter = document.getElementById('filter-role')?.value || '';
+        const statusFilter = document.getElementById('filter-status')?.value || '';
+        const paymentVerifiedFilter = document.getElementById('filter-payment-verified')?.value || '';
+        const auctionStatusFilter = document.getElementById('filter-auction-status')?.value || '';
+        const assignedTeamFilter = document.getElementById('filter-assigned-team')?.value || '';
+        const ownerTeamNameFilter = document.getElementById('filter-owner-team-name')?.value || '';
+
+        return (allRegistrants || []).filter(r => {
+            const fullName = (r.fullName || '').toLowerCase();
+            const teamName = (r.teamName || '').toLowerCase();
+            const assignedTeam = (r.assignedTeam || '').trim();
+            const playerId = (r.playerId || '').toLowerCase();
+            const phone = (r.phone || '').toLowerCase();
+            const email = (r.email || '').toLowerCase();
+
+            if (query) {
+                const matchesSearch =
+                    fullName.includes(query) ||
+                    teamName.includes(query) ||
+                    assignedTeam.toLowerCase().includes(query) ||
+                    playerId.includes(query) ||
+                    phone.includes(query) ||
+                    email.includes(query);
+                if (!matchesSearch) return false;
+            }
+
+            if (roleFilter && r.role !== roleFilter) return false;
+            if (statusFilter && r.status !== statusFilter) return false;
+
+            if (paymentVerifiedFilter !== '') {
+                const isVerified = Boolean(r.paymentVerified);
+                if (isVerified !== (paymentVerifiedFilter === 'true')) return false;
+            }
+
+            if (auctionStatusFilter && (r.auctionStatus || 'Unsold') !== auctionStatusFilter) {
+                return false;
+            }
+
+            if (assignedTeamFilter) {
+                if (assignedTeamFilter === '__NONE__') {
+                    if (assignedTeam !== '') return false;
+                } else if (assignedTeam.toLowerCase() !== assignedTeamFilter.toLowerCase()) {
+                    return false;
+                }
+            }
+
+            if (ownerTeamNameFilter) {
+                const isOwnerRole = r.role === 'Team Owner' || r.role === 'Both';
+                if (!isOwnerRole) return false;
+                if ((r.teamName || '').trim().toLowerCase() !== ownerTeamNameFilter.toLowerCase()) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+    }
+
+    function renderRegistrantsTable() {
+        populateTeamFilterOptions();
+
+        const filtered = getFilteredRegistrants();
+        latestFilteredRegistrants = filtered;
+
+        const countBadge = document.getElementById('registrants-count');
+        if (countBadge) {
+            countBadge.textContent = `${filtered.length} of ${(allRegistrants || []).length} shown`;
+        }
+
+        document.getElementById('registrants-table').innerHTML = filtered.map(r => `
+            <tr>
+                <td class="p-3">
+                    <p class="font-bold text-white">${escapeHtmlText(r.playerId || '-')}</p>
+                </td>
+                <td class="p-3">
+                    <p class="font-bold text-white">${escapeHtmlText(r.fullName)}</p>
+                    <p class="text-xs text-amber-400">${escapeHtmlText(r.role)}${r.teamName ? ` • ${escapeHtmlText(r.teamName)}` : ''}</p>
+                </td>
+                <td class="p-3 text-xs">
+                    <p>${escapeHtmlText(r.phone || '-')}</p>
+                    <p class="text-slate-500">${escapeHtmlText(r.email || '-')}</p>
+                </td>
+                <td class="p-3">
+                    <span class="text-xs px-2.5 py-1 rounded-md font-bold ${r.status === 'Approved' ? 'bg-emerald-500/20 text-emerald-400' : r.status === 'Rejected' ? 'bg-rose-500/20 text-rose-400' : 'bg-amber-500/20 text-amber-400'}">${escapeHtmlText(r.status)}</span>
+                </td>
+                <td class="p-3">
+                    ${r.paymentVerified ? '<span class="text-xs bg-blue-500/20 text-blue-400 px-2.5 py-1 rounded font-bold">Verified</span>' : '<span class="text-slate-500 text-xs">Pending</span>'}
+                </td>
+                <td class="p-3">
+                    <button onclick="showPaymentProof('${r._id}')" class="w-full bg-amber-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-2.5 rounded-xl transition text-xs">
+                        <i class="fa-solid fa-circle-info mr-1"></i> Show Proof
+                    </button>
+                </td>
+                <td class="p-3">
+                    <button onclick="openPlayerModal('${r._id}')" class="w-full bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-2.5 rounded-xl transition text-xs">
+                        <i class="fa-solid fa-circle-info mr-1"></i> Show Details
+                    </button>
+                </td>
+                <td class="p-3 text-right space-x-1">
+                    ${r.status === 'Pending' ? `<button onclick="updateStatus('${r._id}', 'Approved', ${true})" class="bg-emerald-500 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-xs">Approve</button>` : ''}
+                    ${r.pendingEdit?.hasPendingChanges ? `
+                        <button onclick="handleEditAction('${r._id}', 'approve')" class="bg-blue-500 text-white font-bold px-2.5 py-1 rounded-lg text-xs">Approve Edit</button>
+                        <button onclick="handleEditAction('${r._id}', 'reject')" class="bg-rose-500 text-white font-bold px-2.5 py-1 rounded-lg text-xs">Reject Edit</button>
+                    ` : ''}
+                    <button onclick="openEditModal('${r._id}')" class="bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 rounded-lg text-xs"><i class="fa-solid fa-pen"></i></button>
+                    <button onclick="deleteRegistrant('${r._id}')" class="bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white px-2.5 py-1 rounded-lg text-xs transition"><i class="fa-solid fa-trash"></i></button>
+                </td>
+            </tr>
+        `).join('') || `<tr><td colspan="8" class="p-4 text-center text-slate-500 text-xs">No registrants found.</td></tr>`;
+    }
+
+    function resetRegistrantFilters() {
+        const ids = [
+            'filter-role',
+            'filter-status',
+            'filter-payment-verified',
+            'filter-auction-status',
+            'filter-assigned-team',
+            'filter-owner-team-name',
+            'directory-search'
+        ];
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        renderRegistrantsTable();
+    }
+
+    function exportRegistrantsCSV() {
+        const rowsToExport = latestFilteredRegistrants.length ? latestFilteredRegistrants : getFilteredRegistrants();
+        if (!rowsToExport.length) {
+            if (typeof showAlert === 'function') {
+                showAlert('No registrants match the current filter to export.', 'error');
+            }
+            return;
+        }
+
+        const headers = [
+            'Player ID',
+            'Full Name',
+            'Role',
+            'Phone',
+            'Email',
+            'Status',
+            'Payment Verified',
+            'Auction Status',
+            'Category',
+            'Style',
+            'Base Price',
+            'Sold Price',
+            'Assigned Team',
+            'Team Designation',
+            'Owner Team Name',
+            'Wallet Balance',
+            'Aadhar No',
+            'Address'
+        ];
+
+        const csvCell = (val) => {
+            const str = String(val ?? '').replace(/"/g, '""');
+            return `"${str}"`;
+        };
+
+        const csvLines = [
+            headers.map(csvCell).join(','),
+            ...rowsToExport.map(r => [
+                r.playerId || '',
+                r.fullName || '',
+                r.role || '',
+                r.phone || '',
+                r.email || '',
+                r.status || '',
+                r.paymentVerified ? 'Yes' : 'No',
+                r.auctionStatus || 'Unsold',
+                r.category || '',
+                r.style || '',
+                r.basePrice ?? 0,
+                r.soldPrice ?? 0,
+                r.assignedTeam || '',
+                r.teamDesignation || '',
+                r.teamName || '',
+                r.walletBalance ?? 0,
+                r.aadhaar || '',
+                r.address || ''
+            ].map(csvCell).join(','))
+        ];
+
+        const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 10);
+        link.href = url;
+        link.download = `bgpl-2027-registrants-${stamp}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
+
+    // function renderRegistrantsTable() {
+    //     const query = document.getElementById('directory-search').value.toLowerCase();
+
+    //     let filtered = allRegistrants.filter(p => p.fullName.toLowerCase().includes(query)|| p.teamName.toLowerCase().includes(query)|| (p.playerId && p.playerId.toLowerCase().includes(query)));
+
+    //     document.getElementById('registrants-table').innerHTML = filtered.map(r => `
+    //         <tr>
+    //             <td class="p-3">
+    //                 <p class="font-bold text-white">${r.playerId}</p>
+                    
+    //             </td>
+    //             <td class="p-3">
+    //                 <p class="font-bold text-white">${r.fullName}</p>
+    //                 <p class="text-xs text-amber-400">${r.role}</p>
+    //             </td>
+    //             <td class="p-3 text-xs">
+    //                 <p>${r.phone}</p>
+    //                 <p class="text-slate-500">${r.email}</p>
+    //             </td>
+    //             <td class="p-3">
+    //                 <span class="text-xs px-2.5 py-1 rounded-md font-bold ${r.status === 'Approved' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">${r.status}</span>
+    //             </td>
+    //             <td class="p-3">
+    //                 ${r.paymentVerified ? '<span class="text-xs bg-blue-500/20 text-blue-400 px-2.5 py-1 rounded font-bold">Verified</span>' : '<span class="text-slate-500 text-xs">Pending</span>'}
+    //             </td>
+    //             <td class="p-3">
+    //                 <button onclick="showPaymentProof('${r._id}')" class="w-full bg-amber-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-2.5 rounded-xl transition text-xs">
+    //                         <i class="fa-solid fa-circle-info mr-1"></i> Show Proof
+    //                 </button>
+    //             </td>
+    //             <td class="p-3">
+    //             <button onclick="openPlayerModal('${r._id}')" class="w-full bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-2.5 rounded-xl transition text-xs">
+    //                         <i class="fa-solid fa-circle-info mr-1"></i> Show Details
+    //                 </button>
+    //             </td>
+    //             <td class="p-3 text-right space-x-1">
+    //                 ${r.status === 'Pending' ? `<button onclick="updateStatus('${r._id}', 'Approved', ${true})" class="bg-emerald-500 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-xs">Approve</button>` : ''}
+    //                 ${r.pendingEdit?.hasPendingChanges ? `
+    //                     <button onclick="handleEditAction('${r._id}', 'approve')" class="bg-blue-500 text-white font-bold px-2.5 py-1 rounded-lg text-xs">Approve Edit</button>
+    //                     <button onclick="handleEditAction('${r._id}', 'reject')" class="bg-rose-500 text-white font-bold px-2.5 py-1 rounded-lg text-xs">Reject Edit</button>
+    //                 ` : ''}
+    //                 <button onclick="openEditModal('${r._id}')" class="bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 rounded-lg text-xs"><i class="fa-solid fa-pen"></i></button>
+    //                 <button onclick="deleteRegistrant('${r._id}')" class="bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white px-2.5 py-1 rounded-lg text-xs transition"><i class="fa-solid fa-trash"></i></button>
+    //             </td>
+    //         </tr>
+    //     `).join('') || `<tr><td colspan="5" class="p-4 text-center text-slate-500 text-xs">No registrants found.</td></tr>`;
+    // }
+
+    //// update on 22-11-26 /////
+    let latestFilteredAuctionPlayers = [];
+
+function escapeAuctionHtml(val) {
+    return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function getAllTeamNames() {
+    const owners = (allRegistrants || []).filter(
+        p => p.status === 'Approved' && (p.role === 'Team Owner' || p.role === 'Both')
+    );
+
+    return [...new Set([
+        ...owners.map(o => (o.teamName || '').trim()).filter(t => t && t !== 'None'),
+        ...(allRegistrants || []).map(p => (p.teamName || '').trim()).filter(t => t && t !== 'None'),
+        ...(allRegistrants || []).map(p => (p.assignedTeam || '').trim()).filter(t => t && t !== 'None')
+    ])].sort((a, b) => a.localeCompare(b));
+}
+
+function populateAuctionTeamFilter(teamNames) {
+    const teamFilterEl = document.getElementById('auction-filter-team');
+    if (!teamFilterEl) return;
+
+    const prevValue = teamFilterEl.value;
+    teamFilterEl.innerHTML =
+        `<option value="">Assigned Team: All</option>` +
+        `<option value="None">Unassigned (None)</option>` +
+        teamNames.map(team => `<option value="${escapeAuctionHtml(team)}">${escapeAuctionHtml(team)}</option>`).join('');
+
+    if ([...teamFilterEl.options].some(opt => opt.value === prevValue)) {
+        teamFilterEl.value = prevValue;
+    }
+}
+
+function getFilteredAuctionPlayers() {
+    const query = (document.getElementById('auction-table-search')?.value || '').trim().toLowerCase();
+    const statusFilter = document.getElementById('auction-filter-status')?.value || '';
+    const teamFilter = document.getElementById('auction-filter-team')?.value || '';
+
+    const approvedPlayers = (allRegistrants || []).filter(
+        r => r.status === 'Approved' && (r.role === 'Player' || r.role === 'Both')
+    );
+
+    return approvedPlayers.filter(p => {
+        const statusVal = p.auctionStatus || 'Unsold';
+        const assignedTeamVal = (p.assignedTeam || 'None').trim() || 'None';
+
+        if (statusFilter && statusVal !== statusFilter) {
+            return false;
+        }
+
+        if (teamFilter && assignedTeamVal.toLowerCase() !== teamFilter.toLowerCase()) {
+            return false;
+        }
+
+        if (query) {
+            const haystack = [
+                p.fullName,
+                p.playerId,
+                p.email,
+                p.phone,
+                p.role,
+                p.assignedTeam,
+                p.teamName,
+                p.category
+            ]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+
+            if (!haystack.includes(query)) {
+                return false;
+            }
+        }
+
+        return true;
+    });
+}
+
+const DEFAULT_PLAYER_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" fill="#1e293b"/><circle cx="60" cy="44" r="22" fill="#475569"/><ellipse cx="60" cy="98" rx="38" ry="26" fill="#475569"/></svg>`
+);
+const DEFAULT_TEAM_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="#065f46"/><text x="40" y="46" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="18" fill="#fde047">TEAM</text></svg>`
+);
+
+let activeAuctionModalState = {
+    playerId: null,
+    basePrice: 500,
+    currentBid: 500,
+    hasBidStarted: false,
+    leadingTeam: '',
+    history: []
+};
+
+let isSavingAuctionBid = false;
+
+function renderAuctionTable() {
+    const teamNames = getAllTeamNames();
+    populateAuctionTeamFilter(teamNames);
+
+    const filteredPlayers = getFilteredAuctionPlayers();
+    latestFilteredAuctionPlayers = filteredPlayers;
+
+    const countEl = document.getElementById('auction-count');
+    if (countEl) {
+        const totalApproved = (allRegistrants || []).filter(
+            r => r.status === 'Approved' && (r.role === 'Player' || r.role === 'Both')
+        ).length;
+        countEl.textContent = `${filteredPlayers.length} of ${totalApproved} players`;
+    }
+
+    const tbody = document.getElementById('auction-table');
+    if (!tbody) return;
+
+    if (!filteredPlayers.length) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="9" class="p-6 text-center text-slate-400 text-xs">
+                    No matching approved players found for the current filter.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    tbody.innerHTML = filteredPlayers.map(p => {
+        const currentTeam = (p.assignedTeam || 'None').trim() || 'None';
+        const teamOptions = `
+            <option value="None" ${currentTeam === 'None' ? 'selected' : ''}>None</option>
+            ${teamNames.map(team => `
+                <option value="${escapeAuctionHtml(team)}" ${currentTeam.toLowerCase() === team.toLowerCase() ? 'selected' : ''}>${escapeAuctionHtml(team)}</option>
+            `).join('')}
+        `;
+
+        const currentDesignation = p.teamDesignation || 'Player';
+        const designationOptions = `
+            <option value="Player" ${currentDesignation === 'Player' ? 'selected' : ''}>Player</option>
+            <option value="Captain" ${currentDesignation === 'Captain' ? 'selected' : ''}>Captain</option>
+            <option value="Vice-Captain" ${currentDesignation === 'Vice-Captain' ? 'selected' : ''}>Vice-Captain</option>
+            <option value="Mentor" ${currentDesignation === 'Mentor' ? 'selected' : ''}>Mentor / Manager</option>
+        `;
+
+        const statusVal = p.auctionStatus || 'Unsold';
+        const photoSrc = p.photoUrl || DEFAULT_PLAYER_IMG;
+
+        return `
+            <tr class="border-b border-slate-800 hover:bg-slate-900/50 transition">
+                <td class="p-3">
+                    <button type="button" onclick="openAuctionModal('${p._id}')" class="group relative block">
+                        <img src="${escapeAuctionHtml(photoSrc)}" onerror="this.src='${DEFAULT_PLAYER_IMG}'" alt="${escapeAuctionHtml(p.fullName)}" class="w-11 h-11 rounded-xl object-cover border border-slate-700 group-hover:border-amber-400 transition bg-slate-900">
+                    </button>
+                </td>
+                <td class="p-3 font-bold text-white whitespace-nowrap">${escapeAuctionHtml(p.playerId || 'N/A')}</td>
+                <td class="p-3">
+                    <button type="button" onclick="openAuctionModal('${p._id}')" class="text-left group">
+                        <p class="font-bold text-white group-hover:text-amber-400 transition">${escapeAuctionHtml(p.fullName)}</p>
+                        <p class="text-xs text-slate-400">${escapeAuctionHtml(p.role)}${p.address ? ` • ${escapeAuctionHtml(p.address)}` : ''}</p>
+                    </button>
+                </td>
+                <td class="p-3">
+                    <input type="number" id="base-${p._id}" value="${Number(p.basePrice ?? 500)}" class="w-24 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+                </td>
+                <td class="p-3">
+                    <select id="auction-status-${p._id}" class="bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+                        <option value="Unsold" ${statusVal === 'Unsold' ? 'selected' : ''}>Unsold</option>
+                        <option value="Bidding" ${statusVal === 'Bidding' ? 'selected' : ''}>Bidding</option>
+                        <option value="Sold" ${statusVal === 'Sold' ? 'selected' : ''}>Sold</option>
+                    </select>
+                </td>
+                <td class="p-3">
+                    <input type="number" id="sold-${p._id}" value="${Number(p.soldPrice ?? 0)}" class="w-28 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+                </td>
+                <td class="p-3">
+                    <select id="team-${p._id}" class="w-36 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+                        ${teamOptions}
+                    </select>
+                </td>
+                <td class="p-3">
+                    <select id="designation-${p._id}" class="w-32 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white focus:outline-none focus:border-amber-400">
+                        ${designationOptions}
+                    </select>
+                </td>
+                <td class="p-3 text-right whitespace-nowrap space-x-1.5">
+                    <button type="button" onclick="openAuctionModal('${p._id}')" class="bg-cyan-500/20 hover:bg-cyan-500 border border-cyan-500/40 text-cyan-300 hover:text-slate-950 font-bold px-2.5 py-1.5 rounded-lg text-xs transition" title="Open 1-Click Bid Room">
+                        <i class="fa-solid fa-gavel mr-1"></i> Bid
+                    </button>
+                    <button type="button" onclick="saveAuction('${p._id}')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs transition">Save</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function getFranchiseTeamsWithOwners() {
+    const owners = (allRegistrants || []).filter(
+        r => (r.role === 'Team Owner' || r.role === 'Both') && (r.teamName || '').trim() && r.teamName !== 'None'
+    );
+
+    const map = new Map();
+    owners.forEach(owner => {
+        const cleanTeam = owner.teamName.trim();
+        const key = cleanTeam.toLowerCase();
+        if (!map.has(key)) {
+            const squadCount = (allRegistrants || []).filter(
+                p => p.auctionStatus === 'Sold' && (p.assignedTeam || '').trim().toLowerCase() === key
+            ).length;
+
+            map.set(key, {
+                teamName: cleanTeam,
+                ownerName: owner.fullName || 'Owner',
+                logoUrl: owner.teamLogoUrl || DEFAULT_TEAM_IMG,
+                walletBalance: Number(owner.walletBalance ?? 0),
+                squadCount
+            });
+        }
+    });
+
+    return [...map.values()].sort((a, b) => a.teamName.localeCompare(b.teamName));
+}
+
+async function persistAuctionRoomState(options = {}) {
+    const {
+        statusOverride = null,
+        syncTableAndData = false,
+        silent = false
+    } = options;
+
+    const id = activeAuctionModalState.playerId;
+    if (!id || isSavingAuctionBid) return false;
+
+    const nextStatus = statusOverride || 'Bidding';
+    const amountToSave = activeAuctionModalState.hasBidStarted
+        ? Number(activeAuctionModalState.currentBid) || 0
+        : Number(activeAuctionModalState.basePrice) || 0;
+
+    const teamToSave = activeAuctionModalState.leadingTeam
+        ? activeAuctionModalState.leadingTeam.trim()
+        : 'None';
+
+    const designationToSave = document.getElementById('modal-designation')?.value || 'Player';
+
+    // Sync row inputs immediately so the table reflects the live bid state
+    const statusInput = document.getElementById(`auction-status-${id}`);
+    const soldInput = document.getElementById(`sold-${id}`);
+    const teamInput = document.getElementById(`team-${id}`);
+    const baseInput = document.getElementById(`base-${id}`);
+    const desigInput = document.getElementById(`designation-${id}`);
+
+    if (statusInput) statusInput.value = nextStatus;
+    if (soldInput) soldInput.value = amountToSave;
+    if (teamInput) teamInput.value = teamToSave;
+    if (desigInput) desigInput.value = designationToSave;
+
+    const payload = {
+        basePrice: Number(baseInput?.value ?? activeAuctionModalState.basePrice ?? 500),
+        auctionStatus: nextStatus,
+        soldPrice: amountToSave,
+        assignedTeam: teamToSave,
+        teamDesignation: designationToSave
+    };
+
+    isSavingAuctionBid = true;
+    try {
+        const res = await fetch(`/api/admin/registrant/${id}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(payload)
+        });
+
+        let data = {};
+        try {
+            data = await res.json();
+        } catch (_) {
+            data = {};
+        }
+
+        if (!res.ok) {
+            if (!silent && typeof showAlert === 'function') {
+                showAlert(data.error || 'Failed to save bidding update!', 'error');
+            }
+            return false;
+        }
+
+        if (Array.isArray(allRegistrants)) {
+            const idx = allRegistrants.findIndex(r => String(r._id) === String(id));
+            if (idx !== -1) {
+                allRegistrants[idx] = {
+                    ...allRegistrants[idx],
+                    ...(data.updated || payload)
+                };
+            }
+        }
+
+        if (syncTableAndData) {
+            if (typeof loadAdminData === 'function') loadAdminData();
+            if (typeof loadPublicData === 'function') loadPublicData();
+        }
+
+        return true;
+    } catch (err) {
+        console.error('Auction bid save error:', err);
+        if (!silent && typeof showAlert === 'function') {
+            showAlert('Network error while saving bid update.', 'error');
+        }
+        return false;
+    } finally {
+        isSavingAuctionBid = false;
+    }
+}
+
+async function openAuctionModal(playerId) {
+    // Ensure latest slab rules are loaded before rendering the room
+    await loadBidSlabs();
+
+    const player = (allRegistrants || []).find(p => String(p._id) === String(playerId));
+    if (!player) return;
+
+    const basePrice = Number(document.getElementById(`base-${player._id}`)?.value ?? player.basePrice ?? 500) || 500;
+    const existingSold = Number(player.soldPrice || 0);
+    const existingTeam = (player.assignedTeam && player.assignedTeam !== 'None') ? player.assignedTeam.trim() : '';
+    const isAlreadySold = String(player.auctionStatus || '').toLowerCase() === 'sold';
+
+    activeAuctionModalState = {
+        playerId: player._id,
+        basePrice,
+        currentBid: existingSold > 0 ? existingSold : basePrice,
+        hasBidStarted: existingSold > 0 && Boolean(existingTeam),
+        leadingTeam: existingTeam,
+        history: []
+    };
+
+    document.getElementById('modal-player-photo').src = player.photoUrl || DEFAULT_PLAYER_IMG;
+    document.getElementById('modal-player-photo').onerror = function () { this.src = DEFAULT_PLAYER_IMG; };
+    document.getElementById('modal-player-id').textContent = player.playerId || 'N/A';
+    document.getElementById('modal-player-category').textContent = player.category || player.role || 'Player';
+    document.getElementById('modal-player-name').textContent = player.fullName || 'Player';
+    document.getElementById('modal-player-location').querySelector('span').textContent = player.address || 'Location not provided';
+    document.getElementById('modal-player-meta').textContent =
+        `Base Price: ₹${basePrice.toLocaleString('en-IN')}${player.style ? ` • ${player.style}` : ''}`;
+
+    const designationEl = document.getElementById('modal-designation');
+    if (designationEl) {
+        designationEl.value = player.teamDesignation || 'Player';
+    }
+
+    const nextStatus = isAlreadySold ? 'Sold' : 'Bidding';
+    renderAuctionModalUI(nextStatus);
+    document.getElementById('auction-room-modal').classList.remove('hidden');
+
+    if (!isAlreadySold && String(player.auctionStatus || '').toLowerCase() !== 'bidding') {
+        await persistAuctionRoomState({
+            statusOverride: 'Bidding',
+            syncTableAndData: false,
+            silent: true
+        });
+    }
+}
+function closeAuctionModal() {
+    document.getElementById('auction-room-modal').classList.add('hidden');
+    activeAuctionModalState.playerId = null;
+}
+
+// function getNextBidAmount() {
+//     // First click starts at basePrice, subsequent clicks increment by +100
+//     if (!activeAuctionModalState.hasBidStarted) {
+//         return activeAuctionModalState.basePrice;
+//     }
+//     return activeAuctionModalState.currentBid + 100;
+// }
+
+function getNextBidAmount() {
+    const current = Number(activeAuctionModalState.currentBid ?? activeAuctionModalState.basePrice) || 500;
+    return current + 100;
+}
+
+// function renderAuctionModalUI(statusOverride) {
+//     const statusText = (statusOverride || (activeAuctionModalState.hasBidStarted ? 'Bidding' : 'Unsold')).toUpperCase();
+//     const statusBadge = document.getElementById('modal-auction-status-badge');
+//     if (statusBadge) {
+//         statusBadge.textContent = statusText;
+//         statusBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full ' + (
+//             statusText === 'SOLD'
+//                 ? 'bg-emerald-500/20 text-emerald-400'
+//                 : statusText === 'UNSOLD'
+//                 ? 'bg-rose-500/20 text-rose-400'
+//                 : 'bg-amber-500/20 text-amber-400'
+//         );
+//     }
+
+//     document.getElementById('modal-current-bid').textContent = `₹${activeAuctionModalState.currentBid.toLocaleString('en-IN')}`;
+//     document.getElementById('modal-leading-team').textContent = activeAuctionModalState.leadingTeam || 'Awaiting First Bid';
+
+//     const nextBid = getNextBidAmount();
+//     document.getElementById('modal-next-bid-label').textContent =
+//         activeAuctionModalState.hasBidStarted
+//             ? `Next Bid (+₹100): ₹${nextBid.toLocaleString('en-IN')}`
+//             : `Opening Bid: ₹${nextBid.toLocaleString('en-IN')}`;
+
+//     const franchises = getFranchiseTeamsWithOwners();
+//     const grid = document.getElementById('modal-teams-grid');
+
+//     if (!franchises.length) {
+//         grid.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-4">No approved Team Owners found.</div>`;
+//         return;
+//     }
+
+//     grid.innerHTML = franchises.map(team => {
+//         const isLeading = activeAuctionModalState.leadingTeam.toLowerCase() === team.teamName.toLowerCase();
+//         const canAfford = team.walletBalance >= nextBid;
+//         const cardBorder = isLeading
+//             ? 'border-amber-400 bg-amber-500/10 shadow-lg shadow-amber-500/10'
+//             : canAfford
+//             ? 'border-slate-800 bg-slate-900 hover:border-cyan-400/70 hover:bg-slate-800/80'
+//             : 'border-slate-800/60 bg-slate-900/40 opacity-50 cursor-not-allowed';
+
+//         return `
+//             <button
+//                 type="button"
+//                 ${canAfford ? `onclick="placeTeamBid('${escapeAuctionHtml(team.teamName).replace(/'/g, "\\'")}')"` : 'disabled'}
+//                 class="text-left border rounded-xl p-3 transition flex flex-col justify-between gap-2.5 ${cardBorder}"
+//             >
+//                 <div class="flex items-center justify-between gap-2">
+//                     <div class="flex items-center gap-2.5 min-w-0">
+//                         <img src="${escapeAuctionHtml(team.logoUrl)}" onerror="this.src='${DEFAULT_TEAM_IMG}'" alt="${escapeAuctionHtml(team.teamName)}" class="w-9 h-9 rounded-full object-cover border border-slate-700 flex-shrink-0 bg-slate-800">
+//                         <div class="min-w-0">
+//                             <p class="text-xs font-extrabold text-white truncate">${escapeAuctionHtml(team.teamName)}</p>
+//                             <p class="text-[11px] text-slate-400 truncate"><i class="fa-solid fa-user-tie mr-1 text-slate-500"></i>${escapeAuctionHtml(team.ownerName)}</p>
+//                         </div>
+//                     </div>
+//                     <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 flex-shrink-0">
+//                         ${team.squadCount} Players
+//                     </span>
+//                 </div>
+
+//                 <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs">
+//                     <span class="font-bold text-slate-300">Purse: ₹${team.walletBalance.toLocaleString('en-IN')}</span>
+//                     ${isLeading
+//                         ? `<span class="bg-amber-400 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded uppercase">Leading</span>`
+//                         : `<span class="text-emerald-400 font-extrabold">${activeAuctionModalState.hasBidStarted ? '+₹100' : 'Bid'} (₹${nextBid.toLocaleString('en-IN')})</span>`
+//                     }
+//                 </div>
+//             </button>
+//         `;
+//     }).join('');
+// }
+
+//// new function ////
+function renderAuctionModalUI(statusOverride) {
+    const statusText = (statusOverride || (activeAuctionModalState.hasBidStarted ? 'Bidding' : 'Unsold')).toUpperCase();
+    const statusBadge = document.getElementById('modal-auction-status-badge');
+    if (statusBadge) {
+        statusBadge.textContent = statusText;
+        statusBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full ' + (
+            statusText === 'SOLD'
+                ? 'bg-emerald-500/20 text-emerald-400'
+                : statusText === 'UNSOLD'
+                ? 'bg-rose-500/20 text-rose-400'
+                : 'bg-amber-500/20 text-amber-400'
+        );
+    }
+
+    const currentBid = Number(activeAuctionModalState.currentBid) || 0;
+    const step = getIncrementForPrice(currentBid);
+    const nextBid = currentBid + step;
+
+    document.getElementById('modal-current-bid').textContent = `₹${currentBid.toLocaleString('en-IN')}`;
+    document.getElementById('modal-leading-team').textContent = activeAuctionModalState.leadingTeam || 'Awaiting First Bid';
+
+    const nextBidLabel = document.getElementById('modal-next-bid-label');
+    if (nextBidLabel) {
+        nextBidLabel.textContent = `Next Bid (+₹${step.toLocaleString('en-IN')}): ₹${nextBid.toLocaleString('en-IN')}`;
+    }
+
+    const franchises = getFranchiseTeamsWithOwners();
+    const grid = document.getElementById('modal-teams-grid');
+
+    if (!franchises.length) {
+        grid.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-4">No approved Team Owners found.</div>`;
+        return;
+    }
+
+    grid.innerHTML = franchises.map(team => {
+        const isLeading = activeAuctionModalState.leadingTeam.toLowerCase() === team.teamName.toLowerCase();
+        const canAfford = team.walletBalance >= nextBid;
+        const cardBorder = isLeading
+            ? 'border-amber-400 bg-amber-500/10 shadow-lg shadow-amber-500/10'
+            : canAfford
+            ? 'border-slate-800 bg-slate-900 hover:border-cyan-400/70 hover:bg-slate-800/80'
+            : 'border-slate-800/60 bg-slate-900/40 opacity-50 cursor-not-allowed';
+
+        return `
+            <button
+                type="button"
+                ${canAfford ? `onclick="placeTeamBid('${escapeAuctionHtml(team.teamName).replace(/'/g, "\\'")}')"` : 'disabled'}
+                class="text-left border rounded-xl p-3 transition flex flex-col justify-between gap-2.5 ${cardBorder}"
+            >
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <img src="${escapeAuctionHtml(team.logoUrl)}" onerror="this.src='${DEFAULT_TEAM_IMG}'" alt="${escapeAuctionHtml(team.teamName)}" class="w-9 h-9 rounded-full object-cover border border-slate-700 flex-shrink-0 bg-slate-800">
+                        <div class="min-w-0">
+                            <p class="text-xs font-extrabold text-white truncate">${escapeAuctionHtml(team.teamName)}</p>
+                            <p class="text-[11px] text-slate-400 truncate"><i class="fa-solid fa-user-tie mr-1 text-slate-500"></i>${escapeAuctionHtml(team.ownerName)}</p>
+                        </div>
+                    </div>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 flex-shrink-0">
+                        ${team.squadCount} Players
+                    </span>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs">
+                    <span class="font-bold text-slate-300">Purse: ₹${team.walletBalance.toLocaleString('en-IN')}</span>
+                    ${isLeading
+                        ? `<span class="bg-amber-400 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded uppercase">Leading</span>`
+                        : `<span class="text-emerald-400 font-extrabold">+₹${step.toLocaleString('en-IN')} (₹${nextBid.toLocaleString('en-IN')})</span>`
+                    }
+                </div>
+            </button>
+        `;
+    }).join('');
+}
+async function placeTeamBid(teamName) {
+    if (!activeAuctionModalState.playerId || isSavingAuctionBid) return;
+
+    const franchises = getFranchiseTeamsWithOwners();
+    const targetTeam = franchises.find(t => t.teamName.toLowerCase() === teamName.toLowerCase());
+    const nextBid = getNextBidAmount();
+
+    if (targetTeam && targetTeam.walletBalance < nextBid) {
+        showAlert(`Insufficient wallet balance for ${targetTeam.teamName}!`, 'error');
+        return;
+    }
+
+    const prevSnapshot = {
+        currentBid: activeAuctionModalState.currentBid,
+        hasBidStarted: activeAuctionModalState.hasBidStarted,
+        leadingTeam: activeAuctionModalState.leadingTeam
+    };
+
+    activeAuctionModalState.history.push(prevSnapshot);
+    activeAuctionModalState.currentBid = nextBid;
+    activeAuctionModalState.hasBidStarted = true;
+    activeAuctionModalState.leadingTeam = teamName;
+
+    renderAuctionModalUI('Bidding');
+
+    const saved = await persistAuctionRoomState({
+        statusOverride: 'Bidding',
+        syncTableAndData: false
+    });
+
+    if (!saved) {
+        const rolledBack = activeAuctionModalState.history.pop();
+        if (rolledBack) {
+            activeAuctionModalState.currentBid = rolledBack.currentBid;
+            activeAuctionModalState.hasBidStarted = rolledBack.hasBidStarted;
+            activeAuctionModalState.leadingTeam = rolledBack.leadingTeam;
+            renderAuctionModalUI(rolledBack.hasBidStarted ? 'Bidding' : 'Unsold');
+        }
+    }
+}
+
+async function undoAuctionModalBid() {
+    if (!activeAuctionModalState.history.length || isSavingAuctionBid) return;
+    const prev = activeAuctionModalState.history.pop();
+    activeAuctionModalState.currentBid = prev.currentBid;
+    activeAuctionModalState.hasBidStarted = prev.hasBidStarted;
+    activeAuctionModalState.leadingTeam = prev.leadingTeam;
+    renderAuctionModalUI(activeAuctionModalState.hasBidStarted ? 'Bidding' : 'Unsold');
+
+    await persistAuctionRoomState({
+        statusOverride: 'Bidding',
+        syncTableAndData: false
+    });
+}
+
+async function clearAuctionModalBid() {
+    if (!activeAuctionModalState.playerId || isSavingAuctionBid) return;
+    activeAuctionModalState.history = [];
+    activeAuctionModalState.currentBid = activeAuctionModalState.basePrice;
+    activeAuctionModalState.hasBidStarted = false;
+    activeAuctionModalState.leadingTeam = '';
+    renderAuctionModalUI('Bidding');
+
+    await persistAuctionRoomState({
+        statusOverride: 'Bidding',
+        syncTableAndData: false
+    });
+}
+
+async function finalizeAuctionModal(finalStatus) {
+    const id = activeAuctionModalState.playerId;
+    if (!id || isSavingAuctionBid) return;
+
+    if (finalStatus === 'Sold' && (!activeAuctionModalState.leadingTeam || !activeAuctionModalState.hasBidStarted)) {
+        showAlert('Select a franchise team to place a bid before marking SOLD.', 'error');
+        return;
+    }
+
+    const payload = {
+        basePrice: activeAuctionModalState.basePrice,
+        auctionStatus: finalStatus,
+        soldPrice: finalStatus === 'Sold' ? activeAuctionModalState.currentBid : 0,
+        assignedTeam: finalStatus === 'Sold' ? activeAuctionModalState.leadingTeam : 'None',
+        teamDesignation: document.getElementById('modal-designation')?.value || 'Player'
+    };
+
+    isSavingAuctionBid = true;
+    try {
+        const res = await fetch(`/api/admin/registrant/${id}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+            showAlert(data.error || 'Failed to update auction status!', 'error');
+            return;
+        }
+
+        showAlert(
+            finalStatus === 'Sold'
+                ? `SOLD to ${payload.assignedTeam} for ₹${payload.soldPrice.toLocaleString('en-IN')}!`
+                : 'Player marked as Unsold.'
+        );
+
+        closeAuctionModal();
+        loadAdminData();
+        loadPublicData();
+    } catch (err) {
+        console.error('Finalize auction error:', err);
+        showAlert('Network error while finalizing auction status.', 'error');
+    } finally {
+        isSavingAuctionBid = false;
+    }
+}
+
+function resetAuctionFilters() {
+    const statusEl = document.getElementById('auction-filter-status');
+    const teamEl = document.getElementById('auction-filter-team');
+    const searchEl = document.getElementById('auction-table-search');
+
+    if (statusEl) statusEl.value = '';
+    if (teamEl) teamEl.value = '';
+    if (searchEl) searchEl.value = '';
+
+    renderAuctionTable();
+}
+
+function exportAuctionCSV() {
+    const rows = latestFilteredAuctionPlayers.length ? latestFilteredAuctionPlayers : getFilteredAuctionPlayers();
+    if (!rows.length) {
+        if (typeof showAlert === 'function') {
+            showAlert('No auction records match the current filter to export.', 'error');
+        }
+        return;
+    }
+
+    const headers = [
+        'Player ID',
+        'Player Name',
+        'Role',
+        'Phone',
+        'Email',
+        'Base Price (INR)',
+        'Auction Status',
+        'Sold Price (INR)',
+        'Assigned Team',
+        'Team Designation'
+    ];
+
+    const toCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+    const lines = [
+        headers.map(toCell).join(','),
+        ...rows.map(p => [
+            p.playerId || 'N/A',
+            p.fullName || '',
+            p.role || '',
+            p.phone || '',
+            p.email || '',
+            Number(p.basePrice ?? 300),
+            p.auctionStatus || 'Unsold',
+            Number(p.soldPrice ?? 0),
+            p.assignedTeam || 'None',
+            p.teamDesignation || 'Player'
+        ].map(toCell).join(','))
+    ];
+
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `bgpl-2027-auction-${dateStamp}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+
+
+
+    // function renderAuctionTable() {
+    //     const query = document.getElementById('auction-table-search').value.toLowerCase();
+    //     let filtered = allRegistrants.filter(p => p.fullName.toLowerCase().includes(query)|| (p.playerId && p.playerId.toLowerCase().includes(query)));
+
+    //     const approvedPlayers = filtered.filter(r => r.status === 'Approved' && (r.role === 'Player' || r.role === 'Both'));
+    //     // Group by Teams
+    //     const owners = allRegistrants.filter(p => (p.status === 'Approved') && (p.role === 'Team Owner' || p.role === 'Both'));
+        
+    //     // Collect unique team names from owners and assigned players
+    //     const teamNames = [...new Set([
+    //         ...owners.map(o => o.teamName).filter(t => t && t !== 'None'),
+    //         ...allRegistrants.map(p => p.teamName).filter(t => t && t !== 'None')
+    //     ])];
+    //     document.getElementById('auction-table').innerHTML = approvedPlayers.map(p => {
+    //         // Build team dropdown options dynamically
+    //         const currentTeam = p.assignedTeam || 'None';
+    //         const teamOptions = `
+    //             <option value="None" ${currentTeam === 'None' ? 'selected' : ''}>None</option>
+    //             ${teamNames.map(team => `
+    //                 <option value="${team}" ${currentTeam === team ? 'selected' : ''}>${team}</option>
+    //             `).join('')}
+    //         `;
+    //         const currentDesignation = p.teamDesignation || 'Player';
+    //         const designationOptions = `
+    //             <option value="Player" ${currentDesignation === 'Player' ? 'selected' : ''}>Player</option>
+    //             <option value="Captain" ${currentDesignation === 'Captain' ? 'selected' : ''}>Captain</option>
+    //             <option value="Vice-Captain" ${currentDesignation === 'Vice-Captain' ? 'selected' : ''}>Vice-Captain</option>
+    //             <option value="Mentor" ${currentDesignation === 'Mentor' ? 'selected' : ''}>Mentor / Manager</option>
+    //         `;
+    //         return `
+    //             <tr class="border-b border-slate-800">
+    //                 <td class="p-3 font-bold text-white">
+    //                     ${p.playerId || 'N/A'} 
+    //                 </td>
+    //                 <td class="p-3 font-bold text-white">
+    //                     ${p.fullName} <span class="text-xs text-slate-400 font-normal">(${p.role})</span>
+    //                 </td>
+    //                 <td class="p-3">
+    //                     <input type="number" id="base-${p._id}" value="${p.basePrice || 500}" class="w-24 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+    //                 </td>
+    //                 <td class="p-3">
+    //                     <select id="auction-status-${p._id}" class="bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+    //                         <option value="Unsold" ${p.auctionStatus === 'Unsold' ? 'selected' : ''}>Unsold</option>
+    //                         <option value="Bidding" ${p.auctionStatus === 'Bidding' ? 'selected' : ''}>Bidding</option>
+    //                         <option value="Sold" ${p.auctionStatus === 'Sold' ? 'selected' : ''}>Sold</option>
+    //                     </select>
+    //                 </td>
+    //                 <td class="p-3">
+    //                     <input type="number" id="sold-${p._id}" value="${p.soldPrice || 0}" class="w-28 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+    //                 </td>
+    //                 <td class="p-3">
+    //                     <select id="team-${p._id}" class="w-32 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-xs text-white">
+    //                         ${teamOptions}
+    //                     </select>
+    //                 </td>
+    //                 <td class="p-3">
+    //                     <select id="designation-${p._id}" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+    //                         ${designationOptions}
+    //                     </select>
+    //                 </td>
+    //                 <td class="p-3 text-right">
+    //                     <button onclick="saveAuction('${p._id}')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs transition">Save</button>
+    //                 </td>
+    //             </tr>
+    //         `;
+    //     }).join('');
+    // }
+
+    // --- MODAL CONTROLS ---
+    function openAddModal() {
+        
+        document.getElementById('modal-title').innerText = "Add Player or Team Owner";
+        document.getElementById('registration-form').reset();
+        document.getElementById('reg-id').value = "";
+        document.getElementById('registrant-modal').classList.remove('hidden');
+        /// status 
+        document.getElementById('current-photo-status').classList.add('hidden');
+        document.getElementById('current-aadhar-photo-status').classList.add('hidden');
+        document.getElementById('current-logo-status').classList.add('hidden');
+        document.getElementById('current-payment-status').classList.add('hidden');
+    }
+
+    function openEditModal(id) {
+        
+        const r = allRegistrants.find(item => item._id === id);
+        console.log('edit data',r._id);
+        if (!r) return;
+        openAddModal();
+        document.getElementById('current-photo-status').classList.remove('hidden');
+        document.getElementById('current-aadhar-photo-status').classList.remove('hidden');
+        document.getElementById('current-logo-status').classList.remove('hidden');
+        document.getElementById('current-payment-status').classList.remove('hidden');
+        document.getElementById('reg-id').value = r._id || '';
+        // Text fields
+        document.getElementById('reg-name').value = r.fullName || '';
+        document.getElementById('reg-role').value = r.role || '';
+        document.getElementById('reg-age').value = r.age || '';
+        document.getElementById('reg-phone').value = r.phone || '';
+        document.getElementById('reg-email').value = r.email || '';
+        document.getElementById('reg-aadhaar').value = r.aadhaar || '';
+        if(r.category) document.getElementById('reg-category').value = r.category || '';
+        if (r.style) document.getElementById('reg-style').value = r.style || '';
+        if (r.jerseySize) document.getElementById('reg-jersey-size').value = r.jerseySize || '';
+        if(r.teamName) document.getElementById('reg-team-name').value = r.teamName || '';
+        document.getElementById('reg-address').value = r.address || '';
+        document.getElementById('reg-description').value = r.description || '';
+
+        // Optional files (Checked before appending)
+        const photoInput = document.getElementById('reg-photo-file');
+        const aadharPhotoInput = document.getElementById('reg-aadhar-file');
+        const logoInput = document.getElementById('reg-logo-file');
+        const paymentInput = document.getElementById('reg-payment-file');
+        photoInput.removeAttribute('required');
+        aadharPhotoInput.removeAttribute('required');
+        logoInput.removeAttribute('required');
+        paymentInput.removeAttribute('required');
+        if (r.photoUrl) {
+            document.getElementById('current-photo-status').innerHTML = `✓ Photo uploaded. <a href="${r.photoUrl}" target="_blank" class="text-amber-400 underline ml-1">View Current Photo</a>`;
+            
+        } else {
+            document.getElementById('current-photo-status').innerText = `⚠ No member photo uploaded yet.`;
+        }
+        if (r.aadharPhotoUrl) {
+            document.getElementById('current-aadhar-photo-status').innerHTML = `✓ Aadhar uploaded. <a href="${r.aadharPhotoUrl}" target="_blank" class="text-amber-400 underline ml-1">View Current Aadhar</a>`;
+        } else {
+            document.getElementById('current-aadhar-photo-status').innerText = `⚠ No Aadhar uploaded yet.`;
+        }
+
+        // Team Logo Status Preview
+        if (r.teamLogoUrl) {
+            document.getElementById('current-logo-status').innerHTML = `✓ Team logo uploaded. <a href="${r.teamLogoUrl}" target="_blank" class="text-indigo-400 underline ml-1">View Current Logo</a>`;
+        } else {
+            document.getElementById('current-logo-status').innerText = `⚠ No team logo uploaded yet.`;
+        }
+
+        // Payment Status Preview
+        if (r.paymentVerified && r.paymentScreenshotUrl) {
+            document.getElementById('current-payment-status').innerHTML = `<span class="text-emerald-400 font-bold">✓ Payment screenshot uploaded. <a href="${r.paymentScreenshotUrl}" target="_blank" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ✓ Payment Verified by Admin</span>`;
+            //document.getElementById('reg-qr').classList.add('hidden');
+        } else if (r.paymentVerified && !r.paymentScreenshotUrl) {
+            document.getElementById('current-payment-status').innerHTML = `✓ Payment Verified by Admin <br> ⚠ No payment screenshot uploaded yet`;
+            //document.getElementById('reg-qr').classList.remove('hidden');
+        } else if (!r.paymentVerified && r.paymentScreenshotUrl) {
+            document.getElementById('current-payment-status').innerHTML = `✓ Payment screenshot uploaded. <a href="${r.paymentScreenshotUrl}" target="_blank" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ⚠ Payment Not Verified by Admin `;
+            //document.getElementById('reg-qr').classList.remove('hidden');
+        }  else {
+            document.getElementById('current-payment-status').innerText = `⚠ No payment screenshot uploaded yet.`;
+            //document.getElementById('reg-qr').classList.remove('hidden');
+        }
+        
+        
+        toggleRoleFields();
+ 
+    }
+
+    function closeModal() {
+        document.getElementById('registrant-modal').classList.add('hidden');
+    }
+    function toggleRoleFields() {
+        const role = document.getElementById('reg-role').value;
+        const playerSpec = document.getElementById('player-spec-fields');
+        const ownerSpec = document.getElementById('owner-spec-fields');
+        //const photoGroup = document.getElementById('photo-upload-group');
+        const logoGroup = document.getElementById('team-logo-upload-group');
+        const feeAmountEl = document.getElementById('fee-amount');
+        //const upiDeeplink = document.getElementById('upi-deeplink');
+
+        let currentFee = 200;
+        if (role === 'Player') {
+            playerSpec.classList.remove('hidden');
+            //photoGroup.classList.remove('hidden');
+            logoGroup.classList.add('hidden');
+            ownerSpec.classList.add('hidden');
+            currentFee = tournamentConfig.playerFee;
+        } else if (role === 'Team Owner') {
+            playerSpec.classList.add('hidden');
+            //photoGroup.classList.add('hidden');
+            logoGroup.classList.remove('hidden');
+            ownerSpec.classList.remove('hidden');
+            currentFee = tournamentConfig.ownerFee;
+        } else {
+            playerSpec.classList.remove('hidden');
+            //photoGroup.classList.remove('hidden');
+            logoGroup.classList.remove('hidden');
+            currentFee = tournamentConfig.bothFee;
+        }
+
+        feeAmountEl.innerText = `₹${currentFee}`;
+        // Generate UPI deep link (upi://pay?pa=...&am=...)
+        //upiDeeplink.href = `upi://pay?pa=${encodeURIComponent(tournamentConfig.upiId)}&pn=BGPL%202027&am=${currentFee}&cu=INR`;
+    }
+    // function resetRegistrationForm() {
+    //     document.getElementById('reg-id') = '';
+        
+    // }
+    async function handleRegistration(e) {
+        e.preventDefault();
+
+        const editId = document.getElementById('reg-id') ? document.getElementById('reg-id').value : null;
+        
+        const formData = new FormData();
+        // Text fields
+        formData.append('fullName', document.getElementById('reg-name').value);
+        formData.append('role', document.getElementById('reg-role').value);
+        formData.append('age', document.getElementById('reg-age').value);
+        formData.append('phone', document.getElementById('reg-phone').value);
+        formData.append('email', document.getElementById('reg-email').value);
+        //formData.append('password', document.getElementById('reg-password').value);
+        
+        const newPass = document.getElementById('reg-password').value;
+        // if (editId && newPass) {
+        //     formData.append('adminEdit', true);
+        //     formData.append('password', newPass);
+        //     formData.append('newPassword', newPass);
+        // }else if(editId && !newPass) {
+        //     formData.append('adminEdit', true);
+        // }else if (!editId && newPass){
+        //     formData.append('password', newPass);
+        // }
+
+        // Correct Password / Edit Logic
+        if (editId) {
+            formData.append('adminEdit', true);
+            if (newPass && newPass.trim() !== '') {
+                formData.append('newPassword', newPass);
+                formData.append('password', newPass);
+            }
+        } else {
+            if (newPass && newPass.trim() !== '') {
+                formData.append('password', newPass);
+            } else {
+                showAlert('Password is required for registration.', true);
+                return;
+            }
+        }
+        //if (newPass) formData.append('newPassword', newPass);
+        //formData.append('newPassword',document.getElementById('reg-password').value);
+        const aadhaarVal = document.getElementById('reg-aadhaar').value;
+        if (aadhaarVal) formData.append('aadhaar', aadhaarVal);
+        formData.append('category', document.getElementById('reg-category').value);
+        formData.append('style', document.getElementById('reg-style').value);
+        formData.append('jerseySize', document.getElementById('reg-jersey-size').value);
+        formData.append('teamName', document.getElementById('reg-team-name').value);
+        formData.append('address', document.getElementById('reg-address').value);
+        formData.append('description', document.getElementById('reg-description').value);
+
+        // Optional files (Checked before appending)
+        const photoInput = document.getElementById('reg-photo-file');
+        const aadharPhotoInput = document.getElementById('reg-aadhar-file');
+        const logoInput = document.getElementById('reg-logo-file');
+        const paymentInput = document.getElementById('reg-payment-file');
+
+        //if (photoInput && photoInput.files[0]) formData.append('photo', photoInput.files[0]);
+        if (photoInput && photoInput.files[0]) {
+            try {
+                const compressedPhoto = await compressImage(photoInput.files[0], 150); // Target < 150 KB
+                formData.append('photo', compressedPhoto);
+            } catch (err) {
+                console.error("Photo compression failed, using original:", err);
+                formData.append('photo', photoInput.files[0]);
+            }
+        }
+
+        if (aadharPhotoInput && aadharPhotoInput.files[0]) {
+            try {
+                const compressedAadharPhoto = await compressImage(aadharPhotoInput.files[0], 150); // Target < 150 KB
+                formData.append('aadharPhoto', compressedAadharPhoto);
+            } catch (err) {
+                console.error("Photo compression failed, using original:", err);
+                formData.append('aadharPhoto', aadharPhotoInput.files[0]);
+            }
+        }
+
+        //if (logoInput && logoInput.files[0]) formData.append('teamLogo', logoInput.files[0]);
+        if (logoInput && logoInput.files[0]) {
+            try {
+                const compressedLogo = await compressImage(logoInput.files[0], 150); // Target < 150 KB
+                formData.append('teamLogo', compressedLogo);
+            } catch (err) {
+                console.error("Logo compression failed, using original:", err);
+                formData.append('teamLogo', logoInput.files[0]);
+            }
+        }
+    
+        
+        
+        //if (paymentInput && paymentInput.files[0]) formData.append('paymentScreenshot', paymentInput.files[0]);
+        if (paymentInput && paymentInput.files[0]) {
+            try {
+                const compressedPayment = await compressImage(paymentInput.files[0], 150); // Target < 150 KB
+                formData.append('paymentScreenshot', compressedPayment);
+            } catch (err) {
+                console.error("Payment screenshot compression failed, using original:", err);
+                formData.append('paymentScreenshot', paymentInput.files[0]);
+            }
+        }
+        const url = editId ? `/api/register/${editId}` : '/api/register';
+        const method = editId ? 'PUT' : 'POST';
+
+        try {
+            const res = await fetch(url, {
+                method: method,
+                body: formData // Browser sets multipart/form-data boundary automatically
+            });
+
+            const data = await res.json();
+            res.ok ? showAlert(data.message, false) : showAlert(data.message, true);
+            if (res.ok) {
+                document.getElementById('registration-form').reset();
+                closeModal();
+                loadPublicData();
+                loadAdminData();
+            }
+        } catch (err) {
+            console.error("Submission error:", err);
+        }
+    }
+    
+    async function updateStatus(id, status,paymentVerified) {
+        await fetch(`/api/admin/registrant/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ status, paymentVerified })
+        });
+        showAlert("Status updated to Approved!");
+        loadAdminData();
+    }
+
+    async function handleEditAction(id, action) {
+        await fetch(`/api/admin/registrants/${id}/handle-edits`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ action })
+        });
+        showAlert(`Profile edit request ${action}d successfully!`);
+        loadAdminData();
+    }
+
+    async function deleteRegistrant(id) {
+        if (!confirm("Are you sure you want to delete this registrant?")) return;
+        await fetch(`/api/admin/registrant/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        showAlert("Registrant deleted.");
+        loadAdminData();
+    }
+    async function saveAuction(id) {
+        const payload = {
+            basePrice: Number(document.getElementById(`base-${id}`).value),
+            auctionStatus: document.getElementById(`auction-status-${id}`).value,
+            soldPrice: Number(document.getElementById(`sold-${id}`).value),
+            assignedTeam: document.getElementById(`team-${id}`).value,
+            teamDesignation: document.getElementById(`designation-${id}`).value
+        };
+
+        const res = await fetch(`/api/admin/registrant/${id}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+            showAlert(data.error || "Failed to save auction details!", "error");
+            return;
+        }
+
+        showAlert("Auction details saved successfully!");
+        loadAdminData();
+        loadPublicData();
+    }
+    // async function saveAuction(id) {
+    //     const payload = {
+    //         basePrice: Number(document.getElementById(`base-${id}`).value),
+    //         auctionStatus: document.getElementById(`auction-status-${id}`).value,
+    //         soldPrice: Number(document.getElementById(`sold-${id}`).value),
+    //         assignedTeam: document.getElementById(`team-${id}`).value,
+    //         teamDesignation: document.getElementById(`designation-${id}`).value
+    //     };
+    //     await fetch(`/api/admin/registrant/${id}`, {
+    //         method: 'PUT',
+    //         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    //         body: JSON.stringify(payload)
+    //     });
+    //     showAlert("Auction details saved successfully!");
+    //     loadAdminData();
+    //     loadPublicData();
+    // }
+
+    // --- NOTICES, COMMITTEE & MATCHES CREATION ---
+    async function handleCreateNotice(e) {
+        e.preventDefault();
+        await fetch('/api/admin/notices', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({
+                title: document.getElementById('notice-title').value,
+                content: document.getElementById('notice-content').value
+            })
+        });
+        showAlert("Notice published successfully!");
+        document.getElementById('notice-title').value = "";
+        document.getElementById('notice-content').value = "";
+        loadPublicData();
+        loadAdminData();
+    }
+
+    async function deleteNotice(id) {
+        await fetch(`/api/admin/notices/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        showAlert("Notice deleted.");
+        loadPublicData();
+        loadAdminData();
+    }
+
+    // async function handleCreateCommittee(e) {
+    //     e.preventDefault();
+    //     await fetch('/api/admin/committee', {
+    //         method: 'POST',
+    //         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    //         body: JSON.stringify({
+    //             name: document.getElementById('comm-name').value,
+    //             designation: document.getElementById('comm-designation').value,
+    //             phone: document.getElementById('comm-phone').value,
+    //             photoUrl: document.getElementById('comm-photo').value
+    //         })
+    //     });
+    //     showAlert("Committee member added successfully!");
+    //     e.target.reset();
+    // }
+
+    async function handleSaveCommittee(e) {
+        e.preventDefault();
+        const id = document.getElementById('comm-id').value;
+        const formData = new FormData();
+        
+        if (id) formData.append('id', id);
+        formData.append('name', document.getElementById('comm-name').value);
+        formData.append('designation', document.getElementById('comm-designation').value);
+        formData.append('phone', document.getElementById('comm-phone').value);
+
+        const fileInput = document.getElementById('comm-photo-file');
+        if (fileInput.files[0]) {
+            formData.append('photo', fileInput.files[0]);
+        }
+
+        //const token = localStorage.getItem('adminToken');
+        const res = await fetch('/api/admin/committee', {
+            method: 'POST',
+            headers: { 
+                // Note: Do NOT set 'Content-Type': 'application/json' when sending FormData.
+                'Authorization': `Bearer ${token}` 
+            },
+            body: formData
+        });
+
+        const data = await res.json();
+        if (res.ok) {
+            showAlert(data.message || 'Saved successfully!');
+            resetCommitteeForm();
+            loadPublicData();
+        } else {
+            showAlert(data.error || 'Failed to save member.');
+        }
+    }
+
+    function resetCommitteeForm() {
+        document.getElementById('comm-id').value = '';
+        document.getElementById('comm-name').value = '';
+        document.getElementById('comm-designation').value = '';
+        document.getElementById('comm-phone').value = '';
+        
+        const fileInput = document.getElementById('comm-photo-file');
+        if (fileInput) fileInput.value = '';
+
+        document.getElementById('comm-form-title').innerHTML = '<i class="fa-solid fa-user-tie mr-2 text-blue-400"></i> Add Committee Member';
+        document.getElementById('comm-submit-btn').innerText = 'Add Member';
+        document.getElementById('comm-cancel-btn').classList.add('hidden');
+    }
+    function editCommittee(id, name, designation, phone, photoUrl) {
+        document.getElementById('comm-id').value = id;
+        document.getElementById('comm-name').value = name;
+        document.getElementById('comm-designation').value = designation;
+        document.getElementById('comm-phone').value = phone;
+        
+        // Clear file input since browsers block programmatic file setting
+        const fileInput = document.getElementById('comm-photo-file');
+        if (fileInput) fileInput.value = '';
+
+        // Update form state UI
+        document.getElementById('comm-form-title').innerHTML = '<i class="fa-solid fa-user-pen mr-2 text-blue-400"></i> Edit Committee Member';
+        document.getElementById('comm-submit-btn').innerText = 'Update Member';
+        document.getElementById('comm-cancel-btn').classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    
+    async function deleteCommittee(id) {
+        if (!confirm('Are you sure you want to delete this committee member?')) return;
+        //const token = localStorage.getItem('adminToken');
+        const res = await fetch(`/api/admin/committee/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (res.ok) {
+            showAlert(data.message || 'Deleted successfully!');
+            loadPublicData();
+        } else {
+            showAlert(data.error || 'Failed to delete member.');
+        }
+    }
+
+    async function handleCreateMatch(e) {
+        e.preventDefault();
+        await fetch('/api/admin/matches', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({
+                teamA: document.getElementById('match-teama').value,
+                teamB: document.getElementById('match-teamb').value,
+                venue: document.getElementById('match-venue').value,
+                matchDate: document.getElementById('match-date').value
+            })
+        });
+        showAlert("Match fixture scheduled successfully!");
+        e.target.reset();
+    }
+    let allRules = [];
+
+    // Load About & Rules Data
+    async function loadPublicData() {
+        const tbody = document.getElementById('admin-prizes-table');
+        const committeeTbody = document.getElementById('admin-committee-table');
+        const res = await fetch('/api/public/data');
+        if (res.ok) {
+            const data = await res.json();
+            // Load About
+            if (data.about) {
+                document.getElementById('about-title').value = data.about.title || '';
+                document.getElementById('about-content').value = data.about.content || '';
+            }
+            // Load Rules
+            allRules = data.rules || [];
+
+            if (data.notices){
+                document.getElementById('notices-list').innerHTML = data.notices.map(n => `
+                    <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 flex justify-between items-center ">
+                        <div>
+                            <h4 class="font-bold text-white text-sm">${n.title}</h4>
+                            <p class="text-xs text-slate-400 mt-1">${n.content}</p>
+                        </div>
+                        <button onclick="deleteNotice('${n._id}')" class="text-rose-400 hover:text-rose-300 p-2"><i class="fa-solid fa-trash text-xs"></i></button>
+                    </div>
+                `).join('') || '<p class="text-xs text-slate-400">No active notices.</p>';
+            }
+            if(data.prizes && data.prizes.length > 0){
+                //const tbody = document.getElementById('admin-prizes-table');
+                tbody.innerHTML = data.prizes.map(p => `
+                    <tr class="hover:bg-slate-900/40 transition">
+                    <td class="p-3 font-bold text-amber-400 flex items-center space-x-2">
+                        <span>#${p.order ?? index}</span>
+                        <div class="flex flex-col space-y-0.5">
+                            <button onclick="movePrize('${p._id}', 'up')" class="bg-slate-700 hover:bg-slate-600 text-white w-5 h-4 flex items-center justify-center rounded text-[10px]">▲</button>
+                            <button onclick="movePrize('${p._id}', 'down')" class="bg-slate-700 hover:bg-slate-600 text-white w-5 h-4 flex items-center justify-center rounded text-[10px]">▼</button>
+                        </div>
+                    </td>
+                    <td class="p-3 font-bold text-white">${p.title}</td>
+                    <td class="p-3 font-extrabold text-emerald-400">₹${p.amount.toLocaleString('en-IN')}</td>
+                    <td class="p-3 text-slate-400">${p.perks || 'None'}</td>
+                    <td class="p-3 text-right space-x-2">
+                        <button onclick="editPrize('${p._id}', '${p.title}', ${p.amount}, '${p.perks || ''}', ${p.order ?? 0})" class="bg-indigo-500/20 text-indigo-400 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-indigo-500/30">Edit</button>
+                        <button onclick="deletePrize('${p._id}')" class="bg-rose-500/20 text-rose-400 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-rose-500/30">Delete</button>
+                    </td>
+                </tr>
+                `).join('');
+            } else {
+                tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-500">No prizes added yet.</td></tr>`;
+            }
+            if(data.committee && data.committee.length > 0){
+                committeeTbody.innerHTML = data.committee.map(m => {
+                    const safePhoto = (m.photoUrl || '').replace(/'/g, "\\'");
+                    const safeName = (m.name || '').replace(/'/g, "\\'");
+                    const safeDesig = (m.designation || '').replace(/'/g, "\\'");
+                    const safePhone = (m.phone || '').replace(/'/g, "\\'");
+
+                    return `
+                        <tr class="hover:bg-slate-900/40 transition">
+                            <td class="p-3 font-bold text-white flex items-center space-x-2">
+                                ${m.photoUrl ? `<img src="${m.photoUrl}" class="w-7 h-7 rounded-full object-cover">` : `<div class="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-[10px] text-white">👤</div>`}
+                                <span>${m.name}</span>
+                            </td>
+                            <td class="p-3 text-blue-400">${m.designation}</td>
+                            <td class="p-3 text-slate-400">${m.phone}</td>
+                            <td class="p-3 text-right space-x-2">
+                                <button onclick="editCommittee('${m._id}', '${safeName}', '${safeDesig}', '${safePhone}', '${safePhoto}')" class="bg-indigo-500/20 text-indigo-400 px-3 py-1 rounded-lg text-xs font-semibold hover:bg-indigo-500/30">Edit</button>
+                                <button onclick="deleteCommittee('${m._id}')" class="bg-rose-500/20 text-rose-400 px-3 py-1 rounded-lg text-xs font-semibold hover:bg-rose-500/30">Delete</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+                }else{
+                committeeTbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-500">No committee members added yet.</td></tr>`;
+                }
+
+            renderRulesList();
+        }
+    }
+
+    function renderRulesList() {
+        const container = document.getElementById('rules-admin-list');
+        container.innerHTML = allRules.map(r => `
+            <div class="p-4 bg-slate-900 rounded-2xl border border-slate-700 space-y-2 relative group">
+                <div class="flex justify-between items-start">
+                    <p class="font-bold text-amber-400 text-sm">${r.ruleNumber}. ${r.title}</p>
+                    <div class="space-x-1">
+                        <button onclick="openEditRuleModal('${r._id}')" class="text-slate-400 hover:text-white text-xs p-1"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick="deleteRule('${r._id}')" class="text-rose-400 hover:text-rose-300 text-xs p-1"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-300">${r.description}</p>
+            </div>
+        `).join('') || '<p class="text-xs text-slate-400">No rules configured yet.</p>';
+    }
+
+    // About Save Handler
+    async function handleSaveAbout(e) {
+        e.preventDefault();
+        await fetch('/api/admin/about', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({
+                title: document.getElementById('about-title').value,
+                content: document.getElementById('about-content').value
+            })
+        });
+        showAlert("About section updated successfully!");
+    }
+
+    // Bid Increment Slabs Management
+let bidIncrementSlabs = [
+    { minPrice: 0, maxPrice: 1000, increment: 100 },
+    { minPrice: 1000, maxPrice: 2000, increment: 200 },
+    { minPrice: 2000, maxPrice: null, increment: 500 }
+];
+
+async function loadBidSlabs() {
+    try {
+        const res = await fetch('/api/bid-slabs');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+            bidIncrementSlabs = data;
+        }
+    } catch (err) {
+        console.error('Failed to load bid slabs:', err);
+    }
+    renderBidSlabsAdmin();
+}
+loadBidSlabs();
+
+function renderBidSlabsAdmin() {
+    const tbody = document.getElementById('bid-slabs-tbody');
+    if (!tbody) return;
+
+    tbody.innerHTML = bidIncrementSlabs.map((slab, idx) => `
+        <tr class="bg-slate-900/40">
+            <td class="p-2.5">
+                <input type="number" min="0" value="${Number(slab.minPrice ?? 0)}"
+                    onchange="updateBidSlabField(${idx}, 'minPrice', this.value)"
+                    class="w-32 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white text-xs">
+            </td>
+            <td class="p-2.5">
+                <input type="number" min="0" placeholder="No Limit (∞)"
+                    value="${slab.maxPrice !== null && slab.maxPrice !== undefined ? Number(slab.maxPrice) : ''}"
+                    onchange="updateBidSlabField(${idx}, 'maxPrice', this.value)"
+                    class="w-36 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white text-xs">
+            </td>
+            <td class="p-2.5">
+                <input type="number" min="1" value="${Number(slab.increment ?? 100)}"
+                    onchange="updateBidSlabField(${idx}, 'increment', this.value)"
+                    class="w-32 bg-slate-950 border border-emerald-500/40 rounded-lg px-3 py-2 text-emerald-400 font-bold text-xs">
+            </td>
+            <td class="p-2.5 text-right">
+                <button type="button" onclick="removeBidSlabRow(${idx})" class="text-rose-400 hover:text-rose-300 px-2 py-1">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function updateBidSlabField(index, field, rawVal) {
+    if (!bidIncrementSlabs[index]) return;
+    if (field === 'maxPrice') {
+        bidIncrementSlabs[index].maxPrice = rawVal === '' ? null : Math.max(0, Number(rawVal));
+    } else {
+        bidIncrementSlabs[index][field] = Math.max(0, Number(rawVal));
+    }
+}
+
+function addBidSlabRow() {
+    const last = bidIncrementSlabs[bidIncrementSlabs.length - 1];
+    const nextMin = last && last.maxPrice ? Number(last.maxPrice) : 2000;
+    bidIncrementSlabs.push({ minPrice: nextMin, maxPrice: null, increment: 500 });
+    renderBidSlabsAdmin();
+}
+
+function removeBidSlabRow(index) {
+    if (bidIncrementSlabs.length <= 1) {
+        showAlert('At least one bid increment rule must remain.', 'error');
+        return;
+    }
+    bidIncrementSlabs.splice(index, 1);
+    renderBidSlabsAdmin();
+}
+
+async function saveBidSlabs() {
+    const res = await fetch('/api/admin/bid-slabs', {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ slabs: bidIncrementSlabs })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+        showAlert(data.error || 'Failed to save bid slabs.', 'error');
+        return;
+    }else showAlert(data.message || 'Bid slabs updated successfully!');
+
+    bidIncrementSlabs = data.slabs;
+    renderBidSlabsAdmin();
+    showAlert('Bid increment slabs updated successfully!');
+}
+
+// Helper used by the Auction Room to resolve increment from currentBid
+function getIncrementForPrice(currentPrice) {
+    const price = Math.max(0, Number(currentPrice) || 0);
+    const sorted = [...bidIncrementSlabs].sort((a, b) => Number(a.minPrice) - Number(b.minPrice));
+
+    for (const slab of sorted) {
+        const min = Number(slab.minPrice) || 0;
+        const max = (slab.maxPrice === null || slab.maxPrice === undefined || slab.maxPrice === '')
+            ? Infinity
+            : Number(slab.maxPrice);
+
+        if (price >= min && price < max) {
+            return Math.max(1, Number(slab.increment) || 100);
+        }
+    }
+    return 100;
+}
+// Replace your existing getNextBidAmount() with this:
+function getNextBidAmount() {
+    const current = Number(activeAuctionModalState.currentBid ?? activeAuctionModalState.basePrice) || 500;
+    const step = getIncrementForPrice(current);
+    return current + step;
+}
+
+    // Rule Modal & Actions
+    function openAddRuleModal() {
+        document.getElementById('rule-modal-title').innerText = "Add Tournament Rule";
+        document.getElementById('rule-form').reset();
+        document.getElementById('modal-rule-id').value = "";
+        document.getElementById('modal-rule-num').value = allRules.length + 1;
+        document.getElementById('rule-modal').classList.remove('hidden');
+    }
+
+    function openEditRuleModal(id) {
+        const r = allRules.find(item => item._id === id);
+        if (!r) return;
+        document.getElementById('rule-modal-title').innerText = "Edit Rule";
+        document.getElementById('modal-rule-id').value = r._id;
+        document.getElementById('modal-rule-num').value = r.ruleNumber;
+        document.getElementById('modal-rule-title').value = r.title;
+        document.getElementById('modal-rule-desc').value = r.description;
+        document.getElementById('rule-modal').classList.remove('hidden');
+    }
+
+    function closeRuleModal() {
+        document.getElementById('rule-modal').classList.add('hidden');
+    }
+
+    async function handleSaveRule(e) {
+        e.preventDefault();
+        const id = document.getElementById('modal-rule-id').value;
+        const payload = {
+            ruleNumber: Number(document.getElementById('modal-rule-num').value),
+            title: document.getElementById('modal-rule-title').value,
+            description: document.getElementById('modal-rule-desc').value
+        };
+
+        if (id) {
+            await fetch(`/api/admin/rules/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify(payload)
+            });
+            showAlert("Rule updated successfully!");
+        } else {
+            await fetch('/api/admin/rules', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify(payload)
+            });
+            showAlert("New rule added successfully!");
+        }
+        closeRuleModal();
+        loadPublicData();
+    }
+
+    async function deleteRule(id) {
+        if (!confirm("Are you sure you want to delete this rule?")) return;
+        await fetch(`/api/admin/rules/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        showAlert("Rule deleted.");
+        loadPublicData();
+    }
+    // Load config on admin dashboard init
+    async function loadConfig() {
+        const res = await fetch('/api/public/config');
+        const data = await res.json();
+        if (data) {
+            document.getElementById('admin-player-fee').value = data.playerFee || 200;
+                    document.getElementById('admin-owner-fee').value = data.ownerFee || 2000;
+                    document.getElementById('admin-both-fee').value = data.bothFee || 2200;
+                    document.getElementById('admin-upi-id').value = data.upiId || 'bgpl2027@upi';
+                }
+    }
+    async function handleSaveConfig(e) {
+    e.preventDefault();
+    const formData = new FormData();
+    formData.append('playerFee', document.getElementById('admin-player-fee').value);
+    formData.append('ownerFee', document.getElementById('admin-owner-fee').value);
+    formData.append('bothFee', document.getElementById('admin-both-fee').value);
+    formData.append('upiId', document.getElementById('admin-upi-id').value);
+
+    const qrFileInput = document.getElementById('admin-qr-file');
+    if (qrFileInput.files[0]) {
+        formData.append('qrCodeFile', qrFileInput.files[0]);
+    }
+    const res = await fetch('/api/admin/config', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: formData
+    });
+
+    const data = await res.json();
+    showAlert(data.message || data.error);
+}
+// Fetch and render prizes on load
+function openPrizeModal(id = '', title = '', amount = '', perks = '', order = '') {
+    document.getElementById('prize-id').value = id;
+    document.getElementById('prize-title').value = title;
+    document.getElementById('prize-amount').value = amount;
+    document.getElementById('prize-perks').value = perks;
+    document.getElementById('prize-order').value = order;
+    document.getElementById('modal-title').innerText = id ? 'Edit Prize Category' : 'Add Prize Category';
+    document.getElementById('prize-modal').classList.remove('hidden');
+}
+
+function closePrizeModal() {
+    document.getElementById('prize-modal').classList.add('hidden');
+}
+
+function editPrize(id, title, amount, perks, order) { 
+    // Find prize from your global list
+
+    openPrizeModal(id, title, amount, perks, order); 
+}
+
+async function movePrize(id, direction) {
+    //const token = localStorage.getItem('adminToken');
+    await fetch('/api/admin/prizes/move', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ id, direction })
+    });
+    loadPublicData();
+}
+async function handleSavePrize(e) {
+    e.preventDefault();
+    const payload = {
+        id: document.getElementById('prize-id').value,
+        title: document.getElementById('prize-title').value,
+        amount: document.getElementById('prize-amount').value,
+        perks: document.getElementById('prize-perks').value,
+        order: document.getElementById('prize-order').value
+    };
+
+    //const token = localStorage.getItem('adminToken');
+    const res = await fetch('/api/admin/prizes', {
+        method: 'POST',
+        headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}` 
+        },
+        body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+    if (res.ok) {
+        showAlert(data.message);
+        closePrizeModal();
+        loadPublicData();
+    } else {
+        showAlert(data.error || 'Failed to save prize.');
+    }
+}
+
+async function deletePrize(id) {
+    if (!confirm('Are you sure you want to delete this prize category?')) return;
+    //const token = localStorage.getItem('adminToken');
+    const res = await fetch(`/api/admin/prizes/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+    });
+    const data = await res.json();
+    if (res.ok) {
+        showAlert(data.message);
+        loadPublicData();
+    } else {
+        showAlert(data.error || 'Failed to delete prize.');
+    }
+}
+
+// Function 1: Display Full Player / Registrant Details
+function openPlayerModal(id) {
+    const player = allRegistrants.find(p => p._id === id);
+    if (!player) return;
+
+    const modalContent = document.getElementById('modal-content');
+    modalContent.innerHTML = `
+    <div class="flex items-center space-x-4 border-b border-slate-800 pb-4">
+        <img src="${player.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}" class="w-16 h-16 rounded-xl object-cover border border-amber-500/40">
+        <div>
+            <h3 class="text-lg font-black text-white">${player.fullName}</h3>
+            <p class="text-xs text-amber-400 font-bold">${player.playerId || 'ID Pending'} • <span class="uppercase">${player.role}</span></p>
+        </div>
+    </div>
+
+    <div class="space-y-2 text-xs text-slate-300 max-h-[60vh] overflow-y-auto pr-1">
+        <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+            <span class="text-slate-500">Age:</span> 
+            <span class="font-bold text-white">${player.age || 'N/A'}</span>
+        </div>
+        <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+            <span class="text-slate-500">Phone:</span> 
+            <span class="font-bold text-white">${player.phone || 'N/A'}</span>
+        </div>
+        <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+            <span class="text-slate-500">Email:</span> 
+            <span class="font-bold text-white">${player.email || 'N/A'}</span>
+        </div>
+        <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+            <span class="text-slate-500">Address:</span> 
+            <span class="font-bold text-white">${player.address || 'N/A'}</span>
+        </div>
+        <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+            <span class="text-slate-500">Aadhaar No:</span> 
+            <span class="font-bold text-white">${player.aadhaar || 'N/A'}</span>
+        </div>
+        <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+                <span class="text-slate-500">Aadhar Photo:</span> 
+                <span class="font-bold text-white">${player.aadharPhotoUrl?`<a href="${player.aadharPhotoUrl || '#'}" target="_blank" class="text-amber-400 underline ml-1">View Aadhar</a>`:'N/A'}</span>
+        </div>
+
+        <!-- Show only for Players or Both -->
+        ${(player.role === 'Player' || player.role === 'Both') ? `
+            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+                <span class="text-slate-500">Category:</span> 
+                <span class="font-bold text-amber-400">${player.category || 'Unassigned'}</span>
+            </div>
+            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+                <span class="text-slate-500">Batting / Bowling Style:</span> 
+                <span class="font-bold text-white">${player.style || 'N/A'}</span>
+            </div>
+            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+                <span class="text-slate-500">Assigned Team:</span> 
+                <span class="font-bold text-amber-400">${player.assignedTeam || 'Unassigned'}</span>
+            </div>
+            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+                <span class="text-slate-500">Designation / Role:</span> 
+                <span class="font-bold text-white">${player.teamDesignation || 'N/A'}</span>
+            </div>
+            
+            
+            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+                <span class="text-slate-500">Auction Status:</span> 
+                <span class="font-bold text-emerald-400">${player.auctionStatus || 'Unsold'} (₹${player.soldPrice || player.basePrice})</span>
+            </div>
+        ` : ''}
+        <!-- Show only for Owners -->
+        ${(player.role === 'Team Owner') ? `
+            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+                <span class="text-slate-500">Team Name:</span> 
+                <span class="font-bold text-white">${player.teamName || 'N/A'}</span>
+            </div>
+            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+                <span class="text-slate-500">Team Logo:</span> 
+                <span class="font-bold text-white">${player.teamLogoUrl?`<a href="${player.teamLogoUrl || '#'}" target="_blank" class="text-amber-400 underline ml-1">View Team Logo</a>`:'N/A'}</span>
+            </div>
+
+            
+        ` : ''}
+        <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+            <span class="text-slate-500">Registration Status:</span> 
+            <span class="font-bold text-white">${player.status || 'N/A'}</span>
+        </div>
+        <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+            <span class="text-slate-500">Payment Verification:</span> 
+            <span class="font-bold text-white">${player.paymentVerified ? 'Verified' : 'Payment Pending'}</span>
+        </div>
+        <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
+                <span class="text-slate-500">Payment Proof:</span> 
+                <span class="font-bold text-white">${player.paymentScreenshotUrl?`<a href="${player.paymentScreenshotUrl || '#'}" target="_blank" class="text-amber-400 underline ml-1">View Payment Proof</a>`:'N/A'}</span>
+            </div>
+        <div class="bg-slate-950/40 p-2.5 rounded-lg space-y-1">
+            <span class="text-slate-500 block">About / Bio:</span>
+            <p class="text-slate-300 italic text-[11px]">${player.description || 'No bio provided.'}</p>
+        </div>
+    </div>
+`;
+
+    document.getElementById('details-modal').classList.remove('hidden');
+}
+    // Function 2: Display Payment Screenshot Only
+function showPaymentProof(id) {
+    const player = allRegistrants.find(p => p._id === id);
+    if (!player) return;
+
+    const modalContent = document.getElementById('modal-content');
+    
+    if (player.paymentScreenshotUrl) {
+        modalContent.innerHTML = `
+            <div class="border-b border-slate-800 pb-3">
+                <h3 class="text-base font-black text-white">Payment Screenshot</h3>
+                <p class="text-xs text-slate-400">Registrant: ${player.fullName} (${player.phone})</p>
+            </div>
+            <div class="flex justify-center bg-slate-950 p-2 rounded-xl border border-slate-800 max-h-[60vh] overflow-hidden">
+                <img src="${player.paymentScreenshotUrl}" class="max-h-[55vh] w-auto object-contain rounded-lg">
+            </div>
+            <div class="text-right">
+                <a href="${player.paymentScreenshotUrl}" target="_blank" class="inline-block bg-indigo-500/20 text-indigo-400 text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-500/30 transition">
+                    Open Full Image <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i>
+                </a>
+            </div>
+        `;
+    } else {
+        modalContent.innerHTML = `
+            <div class="py-10 text-center space-y-3">
+                <i class="fa-solid fa-receipt text-3xl text-slate-600"></i>
+                <h3 class="text-sm font-bold text-slate-400">No payment screenshot uploaded for ${player.fullName}.</h3>
+            </div>
+        `;
+    }
+
+    document.getElementById('details-modal').classList.remove('hidden');
+}
+function closeDetailsModal() {
+    document.getElementById('details-modal').classList.add('hidden');
+}
+
+async function compressImage(file, maxSizeKB = 150, maxWidth = 800, quality = 0.7) {
+        return new Promise((resolve, reject) => {
+            // If file is already smaller than target, return it as-is
+            if (file.size <= maxSizeKB * 1024) {
+                return resolve(file);
+            }
+
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = (event) => {
+                const img = new Image();
+                img.src = event.target.result;
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let width = img.width;
+                    let height = img.height;
+
+                    // Scale down dimensions proportionally if image is too large
+                    if (width > maxWidth) {
+                        height = Math.round((height * maxWidth) / width);
+                        width = maxWidth;
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    // Iteratively reduce quality until under target size
+                    let currentQuality = quality;
+                    const attemptCompression = () => {
+                        canvas.toBlob((blob) => {
+                            if (!blob) {
+                                return reject(new Error('Canvas compression failed.'));
+                            }
+
+                            if (blob.size <= maxSizeKB * 1024 || currentQuality <= 0.1) {
+                                // Convert blob back to a File object
+                                const compressedFile = new File([blob], file.name, {
+                                    type: 'image/jpeg',
+                                    lastModified: Date.now()
+                                });
+                                resolve(compressedFile);
+                            } else {
+                                currentQuality -= 0.1;
+                                attemptCompression();
+                            }
+                        }, 'image/jpeg', currentQuality);
+                    };
+
+                    attemptCompression();
+                };
+                img.onerror = (error) => reject(error);
+            };
+            reader.onerror = (error) => reject(error);
+        });
+    }
+
+    // Initialize table on load  
+    loadConfig();
+    // Ensure loadPublicData() is called when initializing the admin dashboard
+    loadPublicData();
+    // Initialize Admin Dashboard Data
+    loadAdminData();
+</script>
+
+</body>
+</html>

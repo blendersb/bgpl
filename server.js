@@ -94,7 +94,7 @@ app.get('/directory', (req, res) => res.sendFile(path.join(__dirname, 'public', 
 app.get('/register', (req, res) => res.sendFile(path.join(__dirname, 'public', 'register.html')));
 app.get('/edit-profile', (req, res) => res.sendFile(path.join(__dirname, 'public', 'edit-profile.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));
-app.get('/admin/dashboard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-dashboard.html')));
+app.get('/admin/dashboard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-dashboard2.html')));
 app.get('/auction', (req, res) => res.sendFile(path.join(__dirname, 'public', 'auction-overlay.html')));
 // ==========================================
 // 2. DATABASE CONNECTION
@@ -276,6 +276,13 @@ const feesSchema = new mongoose.Schema({
     upiId: { type: String, default: 'bgpl2027@upi' },
     qrCodeUrl: { type: String, default: '/uploads/qr-default.png' }
 });
+const bidIncrementSlabSchema = new mongoose.Schema({
+    minPrice: { type: Number, required: true, min: 0 },      // Inclusive lower bound (e.g., 0, 1000, 2000)
+    maxPrice: { type: Number, default: null },             // Exclusive upper bound (null = infinity / above)
+    increment: { type: Number, required: true, min: 1 },     // Step added per team click (e.g., 100, 200, 500)
+    order: { type: Number, default: 0 }
+});
+
 registrantSchema.pre('save', async function(next) {
     if (!this.isModified('password')) return next();
     this.password = await bcrypt.hash(this.password, 10);
@@ -290,6 +297,8 @@ const Prize = mongoose.model('Prize', prizeSchema);
 const Committee = mongoose.model('Committee', committeeSchema);
 const Slide = mongoose.model('Slide', slideSchema);
 const FeeConfig = mongoose.model('FeeConfig', feesSchema);
+const BidIncrementSlab = mongoose.model('BidIncrementSlab', bidIncrementSlabSchema);
+
 // ==========================================
 // 4. AUTHENTICATION & JWT MIDDLEWARE
 // ==========================================
@@ -722,109 +731,109 @@ async function findTeamOwnerByName(teamName) {
         teamName: { $regex: new RegExp(`^${escaped}$`, 'i') }
     });
 }
-app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
-    try {
-        const targetPlayer = await Registrant.findById(req.params.id);
-        if (!targetPlayer) {
-            return res.status(404).json({ error: 'Registrant not found.' });
-        }
+// app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
+//     try {
+//         const targetPlayer = await Registrant.findById(req.params.id);
+//         if (!targetPlayer) {
+//             return res.status(404).json({ error: 'Registrant not found.' });
+//         }
 
-        const nextStatus = req.body.auctionStatus !== undefined
-            ? String(req.body.auctionStatus).trim()
-            : String(targetPlayer.auctionStatus || '').trim();
+//         const nextStatus = req.body.auctionStatus !== undefined
+//             ? String(req.body.auctionStatus).trim()
+//             : String(targetPlayer.auctionStatus || '').trim();
 
-        const nextSoldPrice = req.body.soldPrice !== undefined
-            ? Math.max(0, toNum(req.body.soldPrice))
-            : Math.max(0, toNum(targetPlayer.soldPrice));
+//         const nextSoldPrice = req.body.soldPrice !== undefined
+//             ? Math.max(0, toNum(req.body.soldPrice))
+//             : Math.max(0, toNum(targetPlayer.soldPrice));
 
-        const nextTeam = req.body.assignedTeam !== undefined
-            ? String(req.body.assignedTeam || '').trim()
-            : String(targetPlayer.assignedTeam || '').trim();
+//         const nextTeam = req.body.assignedTeam !== undefined
+//             ? String(req.body.assignedTeam || '').trim()
+//             : String(targetPlayer.assignedTeam || '').trim();
 
-        // Case-insensitive status checks
-        const prevWasSold = String(targetPlayer.auctionStatus || '').trim().toLowerCase() === 'sold';
-        const prevTeam = String(targetPlayer.assignedTeam || '').trim();
-        const prevPrice = Math.max(0, toNum(targetPlayer.soldPrice));
-        const hasPrevCharge = prevWasSold && Boolean(prevTeam) && prevPrice > 0;
+//         // Case-insensitive status checks
+//         const prevWasSold = String(targetPlayer.auctionStatus || '').trim().toLowerCase() === 'sold';
+//         const prevTeam = String(targetPlayer.assignedTeam || '').trim();
+//         const prevPrice = Math.max(0, toNum(targetPlayer.soldPrice));
+//         const hasPrevCharge = prevWasSold && Boolean(prevTeam) && prevPrice > 0;
 
-        const nextIsSold = nextStatus.toLowerCase() === 'sold';
-        const nextIsUnsold = nextStatus.toLowerCase() === 'unsold';
-        const hasNextCharge = nextIsSold && Boolean(nextTeam) && nextSoldPrice > 0;
+//         const nextIsSold = nextStatus.toLowerCase() === 'sold';
+//         const nextIsUnsold = nextStatus.toLowerCase() === 'unsold';
+//         const hasNextCharge = nextIsSold && Boolean(nextTeam) && nextSoldPrice > 0;
 
-        const prevOwner = hasPrevCharge ? await findTeamOwnerByName(prevTeam) : null;
-        const nextOwner = hasNextCharge ? await findTeamOwnerByName(nextTeam) : null;
+//         const prevOwner = hasPrevCharge ? await findTeamOwnerByName(prevTeam) : null;
+//         const nextOwner = hasNextCharge ? await findTeamOwnerByName(nextTeam) : null;
 
-        // STOP SILENT FAILURE: alert if player is Sold but no matching Team Owner exists
-        if (hasNextCharge && !nextOwner) {
-            return res.status(400).json({
-                error: `Team owner not found for team "${nextTeam}". Check that the team name matches the Team Owner's record.`
-            });
-        }
+//         // STOP SILENT FAILURE: alert if player is Sold but no matching Team Owner exists
+//         if (hasNextCharge && !nextOwner) {
+//             return res.status(400).json({
+//                 error: `Team owner not found for team "${nextTeam}". Check that the team name matches the Team Owner's record.`
+//             });
+//         }
 
-        const sameOwner =
-            prevOwner &&
-            nextOwner &&
-            prevOwner._id.toString() === nextOwner._id.toString();
+//         const sameOwner =
+//             prevOwner &&
+//             nextOwner &&
+//             prevOwner._id.toString() === nextOwner._id.toString();
 
-        // Validate wallet balance BEFORE mutating any wallet
-        if (hasNextCharge && nextOwner) {
-            let availableForNext = toNum(nextOwner.walletBalance);
-            if (sameOwner) {
-                availableForNext += prevPrice;
-            }
+//         // Validate wallet balance BEFORE mutating any wallet
+//         if (hasNextCharge && nextOwner) {
+//             let availableForNext = toNum(nextOwner.walletBalance);
+//             if (sameOwner) {
+//                 availableForNext += prevPrice;
+//             }
 
-            if (availableForNext < nextSoldPrice) {
-                return res.status(400).json({
-                    error: `Insufficient wallet balance for team owner "${nextOwner.fullName}" (${nextTeam}). Available: ₹${availableForNext}, Required: ₹${nextSoldPrice}`
-                });
-            }
-        }
+//             if (availableForNext < nextSoldPrice) {
+//                 return res.status(400).json({
+//                     error: `Insufficient wallet balance for team owner "${nextOwner.fullName}" (${nextTeam}). Available: ₹${availableForNext}, Required: ₹${nextSoldPrice}`
+//                 });
+//             }
+//         }
 
-        // Apply wallet adjustments atomically
-        if (sameOwner) {
-            const netDelta = nextSoldPrice - prevPrice;
-            if (netDelta !== 0) {
-                await Registrant.findByIdAndUpdate(nextOwner._id, {
-                    $inc: { walletBalance: -netDelta }
-                });
-            }
-        } else {
-            if (prevOwner) {
-                await Registrant.findByIdAndUpdate(prevOwner._id, {
-                    $inc: { walletBalance: prevPrice }
-                });
-            }
-            if (hasNextCharge && nextOwner) {
-                await Registrant.findByIdAndUpdate(nextOwner._id, {
-                    $inc: { walletBalance: -nextSoldPrice }
-                });
-            }
-        }
+//         // Apply wallet adjustments atomically
+//         if (sameOwner) {
+//             const netDelta = nextSoldPrice - prevPrice;
+//             if (netDelta !== 0) {
+//                 await Registrant.findByIdAndUpdate(nextOwner._id, {
+//                     $inc: { walletBalance: -netDelta }
+//                 });
+//             }
+//         } else {
+//             if (prevOwner) {
+//                 await Registrant.findByIdAndUpdate(prevOwner._id, {
+//                     $inc: { walletBalance: prevPrice }
+//                 });
+//             }
+//             if (hasNextCharge && nextOwner) {
+//                 await Registrant.findByIdAndUpdate(nextOwner._id, {
+//                     $inc: { walletBalance: -nextSoldPrice }
+//                 });
+//             }
+//         }
 
-        const isLiveStatus = ['bidding', 'sold', 'unsold'].includes(nextStatus.toLowerCase());
-        const now = new Date();
+//         const isLiveStatus = ['bidding', 'sold', 'unsold'].includes(nextStatus.toLowerCase());
+//         const now = new Date();
 
-        const updatePayload = {
-            ...req.body,
-            auctionStatus: nextStatus,
-            soldPrice: nextIsSold ? nextSoldPrice : 0,
-            assignedTeam: nextIsSold
-                ? nextTeam
-                : (nextIsUnsold ? '' : (req.body.assignedTeam !== undefined ? nextTeam : targetPlayer.assignedTeam)),
-            soldAt: nextIsSold ? now : null,
-            statusChangedAt: isLiveStatus ? now : null
-        };
+//         const updatePayload = {
+//             ...req.body,
+//             auctionStatus: nextStatus,
+//             soldPrice: nextIsSold ? nextSoldPrice : 0,
+//             assignedTeam: nextIsSold
+//                 ? nextTeam
+//                 : (nextIsUnsold ? '' : (req.body.assignedTeam !== undefined ? nextTeam : targetPlayer.assignedTeam)),
+//             soldAt: nextIsSold ? now : null,
+//             statusChangedAt: isLiveStatus ? now : null
+//         };
 
-        // Prevent accidentally overwriting walletBalance if a Team Owner ('Both') is being auctioned
-        delete updatePayload.walletBalance;
+//         // Prevent accidentally overwriting walletBalance if a Team Owner ('Both') is being auctioned
+//         delete updatePayload.walletBalance;
 
-        const updated = await Registrant.findByIdAndUpdate(req.params.id, updatePayload, { new: true });
-        res.json({ success: true, updated, message: 'Auction details saved successfully!' });
-    } catch (err) {
-        console.error("Auction update error:", err);
-        res.status(500).json({ error: err.message || 'Failed to update record.' });
-    }
-});
+//         const updated = await Registrant.findByIdAndUpdate(req.params.id, updatePayload, { new: true });
+//         res.json({ success: true, updated, message: 'Auction details saved successfully!' });
+//     } catch (err) {
+//         console.error("Auction update error:", err);
+//         res.status(500).json({ error: err.message || 'Failed to update record.' });
+//     }
+// });
 /// change on 22-11-26 
 // app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
 //     try {
@@ -880,6 +889,125 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
 
 // Update Registrant (Approval Status / Auction Prices & Wallet Deduction)
 // Delete Registrant & Refund Team Owner's Wallet Balance
+
+///// new logic for auction and wallet refund on delete ///
+const normalizeTeamName = (val) => {
+    const trimmed = String(val || '').trim();
+    return trimmed.toLowerCase() === 'none' ? '' : trimmed;
+};
+
+app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
+    try {
+        const targetPlayer = await Registrant.findById(req.params.id);
+        if (!targetPlayer) {
+            return res.status(404).json({ error: 'Registrant not found.' });
+        }
+
+        const nextStatus = req.body.auctionStatus !== undefined
+            ? String(req.body.auctionStatus).trim()
+            : String(targetPlayer.auctionStatus || '').trim();
+
+        const nextSoldPrice = req.body.soldPrice !== undefined
+            ? Math.max(0, toNum(req.body.soldPrice))
+            : Math.max(0, toNum(targetPlayer.soldPrice));
+
+        const nextTeam = req.body.assignedTeam !== undefined
+            ? normalizeTeamName(req.body.assignedTeam)
+            : normalizeTeamName(targetPlayer.assignedTeam);
+
+        // Case-insensitive status and previous charge checks
+        const prevWasSold = String(targetPlayer.auctionStatus || '').trim().toLowerCase() === 'sold';
+        const prevTeam = normalizeTeamName(targetPlayer.assignedTeam);
+        const prevPrice = Math.max(0, toNum(targetPlayer.soldPrice));
+        const hasPrevCharge = prevWasSold && Boolean(prevTeam) && prevPrice > 0;
+
+        const nextLower = nextStatus.toLowerCase();
+        const nextIsSold = nextLower === 'sold';
+        const nextIsBidding = nextLower === 'bidding';
+        const nextIsUnsold = nextLower === 'unsold';
+        const hasNextCharge = nextIsSold && Boolean(nextTeam) && nextSoldPrice > 0;
+
+        const prevOwner = hasPrevCharge ? await findTeamOwnerByName(prevTeam) : null;
+        const nextOwner = hasNextCharge ? await findTeamOwnerByName(nextTeam) : null;
+
+        // Alert if player is marked Sold with a charge but no matching Team Owner exists
+        if (hasNextCharge && !nextOwner) {
+            return res.status(400).json({
+                error: `Team owner not found for team "${nextTeam}". Check that the team name matches the Team Owner's record.`
+            });
+        }
+
+        const sameOwner =
+            prevOwner &&
+            nextOwner &&
+            prevOwner._id.toString() === nextOwner._id.toString();
+
+        // Validate wallet balance BEFORE mutating any wallet
+        if (hasNextCharge && nextOwner) {
+            let availableForNext = toNum(nextOwner.walletBalance);
+            if (sameOwner) {
+                availableForNext += prevPrice;
+            }
+
+            if (availableForNext < nextSoldPrice) {
+                return res.status(400).json({
+                    error: `Insufficient wallet balance for team owner "${nextOwner.fullName}" (${nextTeam}). Available: ₹${availableForNext}, Required: ₹${nextSoldPrice}`
+                });
+            }
+        }
+
+        // Apply wallet adjustments atomically only on Sold transitions/updates/refunds
+        if (sameOwner) {
+            const netDelta = nextSoldPrice - prevPrice;
+            if (netDelta !== 0) {
+                await Registrant.findByIdAndUpdate(nextOwner._id, {
+                    $inc: { walletBalance: -netDelta }
+                });
+            }
+        } else {
+            if (prevOwner) {
+                await Registrant.findByIdAndUpdate(prevOwner._id, {
+                    $inc: { walletBalance: prevPrice }
+                });
+            }
+            if (hasNextCharge && nextOwner) {
+                await Registrant.findByIdAndUpdate(nextOwner._id, {
+                    $inc: { walletBalance: -nextSoldPrice }
+                });
+            }
+        }
+
+        const isLiveStatus = ['bidding', 'sold', 'unsold'].includes(nextLower);
+        const now = new Date();
+
+        const finalSoldPrice = nextIsSold
+            ? nextSoldPrice
+            : (nextIsBidding ? nextSoldPrice : 0);
+
+        const finalAssignedTeam = nextIsSold
+            ? nextTeam
+            : (nextIsUnsold ? '' : nextTeam);
+
+        const updatePayload = {
+            ...req.body,
+            auctionStatus: nextStatus,
+            soldPrice: finalSoldPrice,
+            assignedTeam: finalAssignedTeam,
+            soldAt: nextIsSold ? now : null,
+            statusChangedAt: isLiveStatus ? now : targetPlayer.statusChangedAt
+        };
+
+        // Prevent accidentally overwriting walletBalance if a Team Owner ('Both') is being auctioned
+        delete updatePayload.walletBalance;
+
+        const updated = await Registrant.findByIdAndUpdate(req.params.id, updatePayload, { new: true });
+        res.json({ success: true, updated, message: 'Auction details saved successfully!' });
+    } catch (err) {
+        console.error("Auction update error:", err);
+        res.status(500).json({ error: err.message || 'Failed to update record.' });
+    }
+});
+
 app.delete('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
     try {
         const registrant = await Registrant.findById(req.params.id);
@@ -1129,7 +1257,44 @@ app.post('/api/admin/config', verifyAdminJwt, upload.single('qrCodeFile'), async
         res.status(500).json({ error: 'Failed to update configuration.' });
     }
 });
+// Public / Admin fetch all bid increment slabs sorted by minPrice
+app.get('/api/bid-slabs', async (req, res) => {
+    try {
+        const slabs = await BidIncrementSlab.find().sort({ minPrice: 1, order: 1 });
+        res.json(slabs);
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to load bid increment slabs.' });
+    }
+});
 
+// Admin: Create or replace all slabs in one clean save
+app.put('/api/admin/bid-slabs', verifyAdminJwt, async (req, res) => {
+    try {
+        const rawSlabs = Array.isArray(req.body.slabs) ? req.body.slabs : [];
+        if (!rawSlabs.length) {
+            return res.status(400).json({ error: 'At least one bid increment rule is required.' });
+        }
+
+        const sanitized = rawSlabs
+            .map((s, idx) => ({
+                minPrice: Math.max(0, Number(s.minPrice) || 0),
+                maxPrice: s.maxPrice === '' || s.maxPrice === null || s.maxPrice === undefined
+                    ? null
+                    : Math.max(0, Number(s.maxPrice)),
+                increment: Math.max(1, Number(s.increment) || 100),
+                order: idx
+            }))
+            .sort((a, b) => a.minPrice - b.minPrice);
+
+        await BidIncrementSlab.deleteMany({});
+        const saved = await BidIncrementSlab.insertMany(sanitized);
+
+        res.json({ success: true, slabs: saved, message: 'Bid increment slabs saved!' });
+    } catch (err) {
+        console.error('Bid slab save error:', err);
+        res.status(500).json({ error: 'Failed to save bid increment slabs.' });
+    }
+});
 // Public Live Auction State for OBS Overlay
 app.get('/api/auction/live', async (req, res) => {
     res.set('Cache-Control', 'no-store');
