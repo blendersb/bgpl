@@ -727,15 +727,35 @@ const toNum = (val) => {
     const n = Number(val);
     return Number.isFinite(n) ? n : 0;
 };
-
+const escapeRegex = (str) => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 async function findTeamOwnerByName(teamName) {
-    const clean = (teamName || '').trim();
-    if (!clean) return null;
-    const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return Registrant.findOne({
+    const clean = String(teamName || '').trim().replace(/\s+/g, ' ');
+    if (!clean || clean.toLowerCase() === 'none') return null;
+
+    // Build regex that ignores leading/trailing spaces and collapses internal whitespace
+    const flexiblePattern = clean
+        .split(' ')
+        .map(escapeRegex)
+        .join('\\s+');
+
+    const regex = new RegExp(`^\\s*${flexiblePattern}\\s*$`, 'i');
+
+    // 1. Prefer Approved Team Owner / Both
+    let owner = await Registrant.findOne({
         role: { $in: ['Team Owner', 'Both'] },
-        teamName: { $regex: new RegExp(`^${escaped}$`, 'i') }
+        status: 'Approved',
+        teamName: { $regex: regex }
     });
+
+    // 2. Fallback to any Team Owner / Both matching that teamName
+    if (!owner) {
+        owner = await Registrant.findOne({
+            role: { $in: ['Team Owner', 'Both'] },
+            teamName: { $regex: regex }
+        });
+    }
+
+    return owner;
 }
 // app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
 //     try {
