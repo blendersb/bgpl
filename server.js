@@ -61,11 +61,17 @@ app.use(mongoSanitize());
 app.use(xss());
 
 // Global Rate Limiting (Prevents DDoS and bot spamming)
+const SKIPPED_API_PREFIXES = [
+    '/api/auction/live',
+    '/api/bid-slabs',
+    '/api/admin/bid-slabs',
+    '/api/admin/registrant'
+];
 app.use('/api/', rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 200, // Limit each IP to 200 requests per 15 minutes
     message: { error: 'Too many requests from this IP. Please try again after 15 minutes.' },
-    skip: (req) => req.originalUrl.startsWith('/api/auction/live')
+    skip: (req) => SKIPPED_API_PREFIXES.some(prefix => req.originalUrl.startsWith(prefix))
 }));
 // Ensure the uploads directory exists
 const uploadDir = path.join(__dirname, 'public/uploads');

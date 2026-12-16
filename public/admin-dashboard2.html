@@ -1579,91 +1579,8 @@ function closeAuctionModal() {
     activeAuctionModalState.playerId = null;
 }
 
-// function getNextBidAmount() {
-//     // First click starts at basePrice, subsequent clicks increment by +100
-//     if (!activeAuctionModalState.hasBidStarted) {
-//         return activeAuctionModalState.basePrice;
-//     }
-//     return activeAuctionModalState.currentBid + 100;
-// }
 
-function getNextBidAmount() {
-    const current = Number(activeAuctionModalState.currentBid ?? activeAuctionModalState.basePrice) || 500;
-    return current + 100;
-}
 
-// function renderAuctionModalUI(statusOverride) {
-//     const statusText = (statusOverride || (activeAuctionModalState.hasBidStarted ? 'Bidding' : 'Unsold')).toUpperCase();
-//     const statusBadge = document.getElementById('modal-auction-status-badge');
-//     if (statusBadge) {
-//         statusBadge.textContent = statusText;
-//         statusBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full ' + (
-//             statusText === 'SOLD'
-//                 ? 'bg-emerald-500/20 text-emerald-400'
-//                 : statusText === 'UNSOLD'
-//                 ? 'bg-rose-500/20 text-rose-400'
-//                 : 'bg-amber-500/20 text-amber-400'
-//         );
-//     }
-
-//     document.getElementById('modal-current-bid').textContent = `₹${activeAuctionModalState.currentBid.toLocaleString('en-IN')}`;
-//     document.getElementById('modal-leading-team').textContent = activeAuctionModalState.leadingTeam || 'Awaiting First Bid';
-
-//     const nextBid = getNextBidAmount();
-//     document.getElementById('modal-next-bid-label').textContent =
-//         activeAuctionModalState.hasBidStarted
-//             ? `Next Bid (+₹100): ₹${nextBid.toLocaleString('en-IN')}`
-//             : `Opening Bid: ₹${nextBid.toLocaleString('en-IN')}`;
-
-//     const franchises = getFranchiseTeamsWithOwners();
-//     const grid = document.getElementById('modal-teams-grid');
-
-//     if (!franchises.length) {
-//         grid.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-4">No approved Team Owners found.</div>`;
-//         return;
-//     }
-
-//     grid.innerHTML = franchises.map(team => {
-//         const isLeading = activeAuctionModalState.leadingTeam.toLowerCase() === team.teamName.toLowerCase();
-//         const canAfford = team.walletBalance >= nextBid;
-//         const cardBorder = isLeading
-//             ? 'border-amber-400 bg-amber-500/10 shadow-lg shadow-amber-500/10'
-//             : canAfford
-//             ? 'border-slate-800 bg-slate-900 hover:border-cyan-400/70 hover:bg-slate-800/80'
-//             : 'border-slate-800/60 bg-slate-900/40 opacity-50 cursor-not-allowed';
-
-//         return `
-//             <button
-//                 type="button"
-//                 ${canAfford ? `onclick="placeTeamBid('${escapeAuctionHtml(team.teamName).replace(/'/g, "\\'")}')"` : 'disabled'}
-//                 class="text-left border rounded-xl p-3 transition flex flex-col justify-between gap-2.5 ${cardBorder}"
-//             >
-//                 <div class="flex items-center justify-between gap-2">
-//                     <div class="flex items-center gap-2.5 min-w-0">
-//                         <img src="${escapeAuctionHtml(team.logoUrl)}" onerror="this.src='${DEFAULT_TEAM_IMG}'" alt="${escapeAuctionHtml(team.teamName)}" class="w-9 h-9 rounded-full object-cover border border-slate-700 flex-shrink-0 bg-slate-800">
-//                         <div class="min-w-0">
-//                             <p class="text-xs font-extrabold text-white truncate">${escapeAuctionHtml(team.teamName)}</p>
-//                             <p class="text-[11px] text-slate-400 truncate"><i class="fa-solid fa-user-tie mr-1 text-slate-500"></i>${escapeAuctionHtml(team.ownerName)}</p>
-//                         </div>
-//                     </div>
-//                     <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 flex-shrink-0">
-//                         ${team.squadCount} Players
-//                     </span>
-//                 </div>
-
-//                 <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs">
-//                     <span class="font-bold text-slate-300">Purse: ₹${team.walletBalance.toLocaleString('en-IN')}</span>
-//                     ${isLeading
-//                         ? `<span class="bg-amber-400 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded uppercase">Leading</span>`
-//                         : `<span class="text-emerald-400 font-extrabold">${activeAuctionModalState.hasBidStarted ? '+₹100' : 'Bid'} (₹${nextBid.toLocaleString('en-IN')})</span>`
-//                     }
-//                 </div>
-//             </button>
-//         `;
-//     }).join('');
-// }
-
-//// new function ////
 function renderAuctionModalUI(statusOverride) {
     const statusText = (statusOverride || (activeAuctionModalState.hasBidStarted ? 'Bidding' : 'Unsold')).toUpperCase();
     const statusBadge = document.getElementById('modal-auction-status-badge');
@@ -1678,16 +1595,23 @@ function renderAuctionModalUI(statusOverride) {
         );
     }
 
-    const currentBid = Number(activeAuctionModalState.currentBid) || 0;
+    const basePrice = Number(activeAuctionModalState.basePrice) || 500;
+    const currentBid = Number(activeAuctionModalState.currentBid) || basePrice;
     const step = getIncrementForPrice(currentBid);
-    const nextBid = currentBid + step;
+    const nextBid = getNextBidAmount();
 
-    document.getElementById('modal-current-bid').textContent = `₹${currentBid.toLocaleString('en-IN')}`;
-    document.getElementById('modal-leading-team').textContent = activeAuctionModalState.leadingTeam || 'Awaiting First Bid';
+    document.getElementById('modal-current-bid').textContent = activeAuctionModalState.hasBidStarted
+        ? `₹${currentBid.toLocaleString('en-IN')}`
+        : `Base ₹${basePrice.toLocaleString('en-IN')}`;
+
+    document.getElementById('modal-leading-team').textContent =
+        activeAuctionModalState.leadingTeam || 'Awaiting First Bid';
 
     const nextBidLabel = document.getElementById('modal-next-bid-label');
     if (nextBidLabel) {
-        nextBidLabel.textContent = `Next Bid (+₹${step.toLocaleString('en-IN')}): ₹${nextBid.toLocaleString('en-IN')}`;
+        nextBidLabel.textContent = activeAuctionModalState.hasBidStarted
+            ? `Next Bid (+₹${step.toLocaleString('en-IN')}): ₹${nextBid.toLocaleString('en-IN')}`
+            : `Opening Bid: ₹${basePrice.toLocaleString('en-IN')}`;
     }
 
     const franchises = getFranchiseTeamsWithOwners();
@@ -1706,6 +1630,10 @@ function renderAuctionModalUI(statusOverride) {
             : canAfford
             ? 'border-slate-800 bg-slate-900 hover:border-cyan-400/70 hover:bg-slate-800/80'
             : 'border-slate-800/60 bg-slate-900/40 opacity-50 cursor-not-allowed';
+
+        const actionLabel = activeAuctionModalState.hasBidStarted
+            ? `+₹${step.toLocaleString('en-IN')} (₹${nextBid.toLocaleString('en-IN')})`
+            : `Open Bid (₹${basePrice.toLocaleString('en-IN')})`;
 
         return `
             <button
@@ -1730,7 +1658,7 @@ function renderAuctionModalUI(statusOverride) {
                     <span class="font-bold text-slate-300">Purse: ₹${team.walletBalance.toLocaleString('en-IN')}</span>
                     ${isLeading
                         ? `<span class="bg-amber-400 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded uppercase">Leading</span>`
-                        : `<span class="text-emerald-400 font-extrabold">+₹${step.toLocaleString('en-IN')} (₹${nextBid.toLocaleString('en-IN')})</span>`
+                        : `<span class="text-emerald-400 font-extrabold">${actionLabel}</span>`
                     }
                 </div>
             </button>
@@ -2686,8 +2614,22 @@ function getIncrementForPrice(currentPrice) {
     return 100;
 }
 // Replace your existing getNextBidAmount() with this:
+// function getNextBidAmount() {
+//     const current = Number(activeAuctionModalState.currentBid ?? activeAuctionModalState.basePrice) || 500;
+//     const step = getIncrementForPrice(current);
+//     return current + step;
+// }
+
 function getNextBidAmount() {
-    const current = Number(activeAuctionModalState.currentBid ?? activeAuctionModalState.basePrice) || 500;
+    const base = Number(activeAuctionModalState.basePrice) || 500;
+    const current = Number(activeAuctionModalState.currentBid ?? base) || base;
+
+    // First bid opens at Base Price
+    if (!activeAuctionModalState.hasBidStarted) {
+        return base;
+    }
+
+    // Every raise after the opening bid adds the active slab increment
     const step = getIncrementForPrice(current);
     return current + step;
 }
