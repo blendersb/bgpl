@@ -199,14 +199,46 @@
       overflow: hidden;
       flex-shrink: 0;
     }
-
+    .sold-photo-frame .photo-clip-box {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: clamp(10px, 1.2vw, 18px);
+      overflow: hidden;
+      background: #1e1b4b;
+    }
     .sold-photo-frame img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
       border-radius: clamp(11px, 1.2vw, 18px);
       background: #1e1b4b;
       display: block;
+    }
+
+    .sold-photo-frame img.photo-blur-bg {
+      position: absolute;
+      inset: 0;
+      object-fit: cover;
+      filter: blur(12px) brightness(0.62);
+      transform: scale(1.15);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .sold-photo-frame img.photo-full-fit {
+      position: relative;
+      object-fit: contain;
+      background: transparent;
+      z-index: 1;
+    }
+
+    @keyframes photoAuraPulse {
+      0%, 100% {
+        box-shadow: 0 0 18px rgba(34, 211, 238, 0.35), 0 0 36px rgba(168, 85, 247, 0.25);
+      }
+      50% {
+        box-shadow: 0 0 28px rgba(251, 191, 36, 0.45), 0 0 48px rgba(16, 185, 129, 0.35);
+      }
     }
 
     .sold-stamp-card {
@@ -786,7 +818,11 @@
       <div class="lightning-bolt-layer"></div>
 
       <div class="sold-photo-frame">
-        <img id="cardPlayerPhoto" src="" alt="Player Photo" />
+        <!-- <img id="cardPlayerPhoto" src="" alt="Player Photo" /> -->
+         <div class="photo-clip-box">
+         <img id="result-player-photo-bg" class="photo-blur-bg" src="PLAYER_PHOTO_URL" alt="" aria-hidden="true" />
+        <img id="result-player-photo" class="photo-full-fit" src="PLAYER_PHOTO_URL" alt="Result Player" />
+        </div>
         <div class="sold-stamp-card">
           <div class="stamp-title">SOLD</div>
           <div id="cardSoldSub" class="stamp-sub">TEAM NAME • ₹1,000</div>
@@ -907,7 +943,9 @@
       stage: document.getElementById('stage'),
       soldShowcase: document.getElementById('soldShowcase'),
       lowerThird: document.getElementById('lowerThird'),
-      cardPlayerPhoto: document.getElementById('cardPlayerPhoto'),
+      //cardPlayerPhoto: document.getElementById('cardPlayerPhoto'),
+      cardPlayerPhoto_fg : document.getElementById('result-player-photo'),
+      cardPlayerPhoto_bg : document.getElementById('result-player-photo-bg'),
       cardSoldSub: document.getElementById('cardSoldSub'),
       cardPlayerId: document.getElementById('cardPlayerId'),
       cardRole: document.getElementById('cardRole'),
@@ -938,7 +976,9 @@
     function clearSoldModal() {
       els.stage.classList.remove('is-sold', 'is-unsold');
       els.soldShowcase.classList.remove('active');
-      els.cardPlayerPhoto.src = CONFIG.FALLBACK_AVATAR;
+      //els.cardPlayerPhoto.src = CONFIG.FALLBACK_AVATAR;
+      els.cardPlayerPhoto_fg.src = CONFIG.FALLBACK_AVATAR;
+      els.cardPlayerPhoto_bg.src = CONFIG.FALLBACK_AVATAR;
       els.cardTeamLogo.src = CONFIG.FALLBACK_LOGO;
       els.cardPlayerId.textContent = '';
       els.cardRole.textContent = '';
@@ -1051,7 +1091,9 @@
           els.cardSoldSub.textContent = stampSummary;
           els.barSoldSub.textContent = stampSummary;
 
-          els.cardPlayerPhoto.src = photoSrc;
+          //els.cardPlayerPhoto.src = photoSrc;
+          els.cardPlayerPhoto_fg.src = photoSrc;
+          els.cardPlayerPhoto_bg.src = photoSrc;
           els.cardPlayerId.textContent = `⚡ ${idDisplay}`;
           els.cardRole.textContent = playerCategory;
           els.cardPlayerName.textContent = playerName;
@@ -1071,7 +1113,10 @@
       }
     }
 
-    [els.barPlayerPhoto, els.cardPlayerPhoto].forEach(img => {
+    [els.barPlayerPhoto, els.cardPlayerPhoto_bg].forEach(img => {
+      img.onerror = () => { img.src = CONFIG.FALLBACK_AVATAR; };
+    });
+    [els.barPlayerPhoto, els.cardPlayerPhoto_fg].forEach(img => {
       img.onerror = () => { img.src = CONFIG.FALLBACK_AVATAR; };
     });
     [els.barTeamLogo, els.cardTeamLogo].forEach(img => {

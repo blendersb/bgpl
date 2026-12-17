@@ -268,13 +268,23 @@
 
             <div class="full-tab-content flex flex-col md:flex-row items-center gap-7 lg:gap-9 my-1">
                 <!-- Photo Frame with Animated Angled Bottom Stamp -->
-                <div class="relative shrink-0 pb-3">
+                 <div class="relative shrink-0 pb-3">
+                <div class="relative w-44 h-44 sm:w-56 sm:h-56 lg:w-64 lg:h-64 rounded-3xl overflow-hidden border-4 border-amber-400/75 bg-slate-950 shadow-2xl">
+                    <img
+                        id="lot-player-avatar-bg"
+                        src="https://via.placeholder.com/300x300/0f172a/38bdf8?text=BGPL"
+                        alt=""
+                        aria-hidden="true"
+                        class="absolute inset-0 w-full h-full object-cover blur-md scale-110 brightness-75 pointer-events-none"
+                    />
+                    <!-- Crisp full photo (no cropping) -->
                     <img
                         id="lot-player-avatar"
                         src="https://via.placeholder.com/300x300/0f172a/38bdf8?text=BGPL"
                         alt="Active Bidding Player"
-                        class="anim-value w-44 h-44 sm:w-56 sm:h-56 lg:w-64 lg:h-64 rounded-3xl object-cover border-4 border-amber-400/75 bg-slate-950 shadow-2xl"
+                        class="anim-value relative z-10 w-full h-full object-contain"
                     />
+                    </div>
                     <div id="lot-photo-stamp" class="hidden photo-bottom-stamp text-xs sm:text-sm">
                         <div id="lot-photo-stamp-title">SOLD</div>
                         <div id="lot-photo-stamp-sub" class="text-[10px] font-extrabold tracking-normal opacity-95"></div>
@@ -367,12 +377,23 @@
 
             <div class="grid grid-cols-1 md:grid-cols-12 gap-7 items-center">
                 <div class="md:col-span-5 flex flex-col items-center">
-                    <img
-                        id="detail-player-photo"
-                        src="https://via.placeholder.com/300x300/0f172a/38bdf8?text=BGPL"
-                        alt="Player Profile"
-                        class="w-48 h-48 sm:w-60 sm:h-60 rounded-3xl object-cover border-4 border-amber-400 bg-slate-950 shadow-xl"
-                    />
+                    <div class="relative w-48 h-48 sm:w-60 sm:h-60 rounded-3xl overflow-hidden border-4 border-amber-400 bg-slate-950 shadow-xl">
+                        <!-- Blurred background copy -->
+                        <img
+                            id="detail-player-photo-bg"
+                            src="https://via.placeholder.com/300x300/0f172a/38bdf8?text=BGPL"
+                            alt=""
+                            aria-hidden="true"
+                            class="absolute inset-0 w-full h-full object-cover blur-md scale-110 brightness-75 pointer-events-none"
+                        />
+                        <!-- Crisp full photo (no cropping) -->
+                        <img
+                            id="detail-player-photo"
+                            src="https://via.placeholder.com/300x300/0f172a/38bdf8?text=BGPL"
+                            alt="Player Profile"
+                            class="relative z-10 w-full h-full object-contain"
+                        />
+                    </div>
                     <span id="detail-player-id" class="mt-4 px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-slate-800 text-sky-300 border border-slate-700">
                         PLAYER ID
                     </span>
@@ -445,12 +466,23 @@
 
                 <!-- Photo Frame with Animated Angled Stamp at Bottom Edge -->
                 <div class="relative mt-6 pb-4">
-                    <img
-                        id="result-player-photo"
-                        src="https://via.placeholder.com/260x260/0f172a/38bdf8?text=BGPL"
-                        alt="Result Player"
-                        class="anim-swap w-40 h-40 sm:w-52 sm:h-52 rounded-3xl object-cover border-4 border-amber-400 bg-slate-900 shadow-2xl"
-                    />
+                    <div class="anim-swap relative w-40 h-40 sm:w-52 sm:h-52 rounded-3xl overflow-hidden border-4 border-amber-400 bg-slate-900 shadow-2xl">
+                        <!-- Blurred background copy -->
+                        <img
+                            id="result-player-photo-bg"
+                            src="https://via.placeholder.com/260x260/0f172a/38bdf8?text=BGPL"
+                            alt=""
+                            aria-hidden="true"
+                            class="absolute inset-0 w-full h-full object-cover blur-md scale-110 brightness-75 pointer-events-none"
+                        />
+                        <!-- Crisp full photo (no cropping) -->
+                        <img
+                            id="result-player-photo"
+                            src="https://via.placeholder.com/260x260/0f172a/38bdf8?text=BGPL"
+                            alt="Result Player"
+                            class="relative z-10 w-full h-full object-contain"
+                        />
+                    </div>
                     <div id="result-photo-stamp" class="photo-bottom-stamp stamp-sold text-sm sm:text-base">
                         <div id="result-photo-stamp-title">SOLD</div>
                         <div id="result-photo-stamp-sub" class="text-[11px] font-extrabold tracking-normal"></div>
@@ -632,6 +664,9 @@
 
             document.getElementById('detail-player-photo').src = d.player.photoUrl || STAGE_FALLBACK_IMG;
             document.getElementById('detail-player-photo').onerror = function () { this.src = STAGE_FALLBACK_IMG; };
+            document.getElementById('detail-player-photo-bg').src = d.player.photoUrl || STAGE_FALLBACK_IMG;
+            document.getElementById('detail-player-photo-bg').onerror = function () { this.src = STAGE_FALLBACK_IMG; };
+            
             document.getElementById('detail-player-id').textContent = d.player.playerId || 'LOT';
             document.getElementById('detail-player-role').textContent = d.player.category || d.player.role || 'PLAYER';
             document.getElementById('detail-player-name').textContent = d.player.fullName || 'Player';
@@ -687,6 +722,7 @@
             const banner = document.getElementById('result-status-banner');
             const statusText = document.getElementById('result-status-text');
             const photo = document.getElementById('result-player-photo');
+            const photoBg = document.getElementById('result-player-photo-bg');
             const tag = document.getElementById('result-player-tag');
             const nameEl = document.getElementById('result-player-name');
             const metaEl = document.getElementById('result-player-meta');
@@ -708,7 +744,9 @@
             );
 
             photo.src = player.photoUrl || STAGE_FALLBACK_IMG;
+            photoBg.src = player.photoUrl || STAGE_FALLBACK_IMG;
             photo.onerror = function () { this.src = STAGE_FALLBACK_IMG; };
+            photoBg.onerror = function () { this.src = STAGE_FALLBACK_IMG; };
 
             setPhotoFrameStamp(
                 document.getElementById('result-photo-stamp'),
@@ -750,7 +788,7 @@
                 unsoldMsg.classList.remove('hidden');
             }
 
-            triggerSwapAnimation([banner, photo, tag, nameEl, metaEl, isSold ? soldSummary : unsoldMsg]);
+            triggerSwapAnimation([banner, photo,photoBg, tag, nameEl, metaEl, isSold ? soldSummary : unsoldMsg]);
 
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -866,6 +904,7 @@
                 setAnimatedText(document.getElementById('lot-player-category'), 'AUCTION ARENA', false);
                 setAnimatedText(document.getElementById('lot-player-name'), 'Waiting for Next Player', false);
                 document.getElementById('lot-player-avatar').src = STAGE_FALLBACK_IMG;
+                document.getElementById('lot-player-avatar-bg').src = STAGE_FALLBACK_IMG;
                 setPhotoFrameStamp(
                     document.getElementById('lot-photo-stamp'),
                     document.getElementById('lot-photo-stamp-title'),
@@ -908,10 +947,15 @@
             setAnimatedText(document.getElementById('lot-player-name'), playerInfo.fullName, false);
 
             const avatarEl = document.getElementById('lot-player-avatar');
+            const avatarElbg = document.getElementById('lot-player-avatar-bg');
             if (avatarEl.getAttribute('src') !== playerInfo.photoUrl) {
                 avatarEl.src = playerInfo.photoUrl;
+                avatarElbg.src = playerInfo.photoUrl;
+                avatarElbg.onerror = function () { this.src = STAGE_FALLBACK_IMG; };
                 avatarEl.onerror = function () { this.src = STAGE_FALLBACK_IMG; };
             }
+            
+            
 
             if (playerChanged) {
                 triggerSwapAnimation([

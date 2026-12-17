@@ -930,6 +930,9 @@ const normalizeTeamName = (val) => {
     return trimmed.toLowerCase() === 'none' ? '' : trimmed;
 };
 
+const MIN_TEAM_SIZE = 15;
+const MIN_PLAYER_BASE_PRICE = 300;
+
 app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
     try {
         const targetPlayer = await Registrant.findById(req.params.id);
@@ -960,12 +963,15 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
         const nextIsBidding = nextLower === 'bidding';
         const nextIsUnsold = nextLower === 'unsold';
         const hasNextCharge = nextIsSold && Boolean(nextTeam) && nextSoldPrice > 0;
+        const shouldCheckReserve = (nextIsSold || nextIsBidding) && Boolean(nextTeam) && nextSoldPrice > 0;
 
         const prevOwner = hasPrevCharge ? await findTeamOwnerByName(prevTeam) : null;
-        const nextOwner = hasNextCharge ? await findTeamOwnerByName(nextTeam) : null;
+        const nextOwner = (hasNextCharge || shouldCheckReserve)
+            ? await findTeamOwnerByName(nextTeam)
+            : null;
 
-        // Alert if player is marked Sold with a charge but no matching Team Owner exists
-        if (hasNextCharge && !nextOwner) {
+        // Alert if player is marked Sold/Bidding with a team & price but no matching Team Owner exists
+        if ((hasNextCharge || shouldCheckReserve) && !nextOwner) {
             return res.status(400).json({
                 error: `Team owner not found for team "${nextTeam}". Check that the team name matches the Team Owner's record.`
             });
@@ -976,16 +982,34 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
             nextOwner &&
             prevOwner._id.toString() === nextOwner._id.toString();
 
-        // Validate wallet balance BEFORE mutating any wallet
-        if (hasNextCharge && nextOwner) {
+        // Validate wallet balance + minimum 15-player reserve BEFORE mutating any wallet
+        if (shouldCheckReserve && nextOwner) {
             let availableForNext = toNum(nextOwner.walletBalance);
             if (sameOwner) {
                 availableForNext += prevPrice;
             }
 
+            // Count players already sold to this team (excluding the current player being updated)
+            const escapedTeam = nextTeam.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const currentSoldCount = await Registrant.countDocuments({
+                _id: { $ne: targetPlayer._id },
+                auctionStatus: { $regex: /^sold$/i },
+                assignedTeam: { $regex: new RegExp(`^\\s*${escapedTeam}\\s*$`, 'i') }
+            });
+
+            const remainingSlotsNeeded = Math.max(0, MIN_TEAM_SIZE - (currentSoldCount + 1));
+            const reservedForRemaining = remainingSlotsNeeded * MIN_PLAYER_BASE_PRICE;
+            const maxAllowedBid = Math.max(0, availableForNext - reservedForRemaining);
+
             if (availableForNext < nextSoldPrice) {
                 return res.status(400).json({
-                    error: `Insufficient wallet balance for team owner "${nextOwner.fullName}" (${nextTeam}). Available: ₹${availableForNext}, Required: ₹${nextSoldPrice}`
+                    error: `Insufficient wallet balance for team "${nextTeam}" (${nextOwner.fullName}). Available: ₹${availableForNext}, Required: ₹${nextSoldPrice}.`
+                });
+            }
+
+            if (nextSoldPrice > maxAllowedBid) {
+                return res.status(400).json({
+                    error: `Bid blocked for "${nextTeam}". Team has ${currentSoldCount} player(s) and must keep ₹${reservedForRemaining} reserved for ${remainingSlotsNeeded} remaining player(s) (₹${MIN_PLAYER_BASE_PRICE} each to reach ${MIN_TEAM_SIZE}). Available: ₹${availableForNext}, Max allowed bid: ₹${maxAllowedBid}, Attempted: ₹${nextSoldPrice}.`
                 });
             }
         }

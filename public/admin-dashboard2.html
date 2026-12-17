@@ -28,7 +28,7 @@
         
         <!-- ALERT BANNER -->
         <!-- FLOATING TOP-RIGHT NOTIFICATION TOAST -->
-        <div id="alert-box" class="fixed top-5 right-5 z-50 hidden transition-all duration-300 transform translate-y-[-10%] opacity-0 max-w-sm p-4 rounded-xl shadow-2xl text-xs font-bold border backdrop-blur-md flex items-center space-x-3">
+        <div id="alert-box" class="fixed top-5 right-5 z-[9999] hidden transition-all duration-300 transform translate-y-[-10%] opacity-0 max-w-sm p-4 rounded-xl shadow-2xl text-xs font-bold border backdrop-blur-md flex items-center space-x-3">
             <!-- Icon or message placeholder -->
             <span id="alert-icon"></span>
             <span id="alert-text"></span>
@@ -299,7 +299,7 @@
                 <div class="flex items-center justify-between gap-2 flex-wrap">
                     <div class="flex items-center gap-2">
                         <i class="fa-solid fa-bolt text-amber-400"></i>
-                        <h4 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white">1-Click Team Bidding (+₹100)</h4>
+                        <h4 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white">1-Click Team Bidding </h4>
                     </div>
                     <span id="modal-next-bid-label" class="text-xs font-extrabold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg">
                         Next Bid: ₹500
@@ -856,10 +856,10 @@
 
         // Set styling and icons based on state
         if (isError) {
-            box.className = "fixed top-5 right-5 z-50 transition-all duration-300 transform translate-y-0 opacity-100 max-w-sm p-4 rounded-xl shadow-2xl text-xs font-bold border bg-rose-950/90 border-rose-500/40 text-rose-300 flex items-center space-x-3 shadow-rose-950/50";
+            box.className = "fixed top-5 right-5 z-[9999] transition-all duration-300 transform translate-y-0 opacity-100 max-w-sm p-4 rounded-xl shadow-2xl text-xs font-bold border bg-rose-950/90 border-rose-500/40 text-rose-300 flex items-center space-x-3 shadow-rose-950/50";
             iconEl.innerHTML = `<i class="fa-solid fa-circle-exclamation text-rose-400 text-sm"></i>`;
         } else {
-            box.className = "fixed top-5 right-5 z-50 transition-all duration-300 transform translate-y-0 opacity-100 max-w-sm p-4 rounded-xl shadow-2xl text-xs font-bold border bg-emerald-950/90 border-emerald-500/40 text-emerald-300 flex items-center space-x-3 shadow-emerald-950/50";
+            box.className = "fixed top-5 right-5 z-[9999] transition-all duration-300 transform translate-y-0 opacity-100 max-w-sm p-4 rounded-xl shadow-2xl text-xs font-bold border bg-emerald-950/90 border-emerald-500/40 text-emerald-300 flex items-center space-x-3 shadow-emerald-950/50";
             iconEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 text-sm"></i>`;
         }
 
