@@ -2537,7 +2537,7 @@ let bidIncrementSlabs = [
 
 async function loadBidSlabs() {
     try {
-        const res = await fetch('/api/bid-slabs');
+        const res = await fetch('/api/bid-slabs', { cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
@@ -2548,10 +2548,8 @@ async function loadBidSlabs() {
     }
     renderBidSlabsAdmin();
 }
-loadBidSlabs();
 
 function renderBidSlabsAdmin() {
-    loadBidSlabs();
     const tbody = document.getElementById('bid-slabs-tbody');
     if (!tbody) return;
 
@@ -2585,15 +2583,19 @@ function renderBidSlabsAdmin() {
 function updateBidSlabField(index, field, rawVal) {
     if (!bidIncrementSlabs[index]) return;
     if (field === 'maxPrice') {
-        bidIncrementSlabs[index].maxPrice = rawVal === '' ? null : Math.max(0, Number(rawVal));
+        bidIncrementSlabs[index].maxPrice = rawVal === '' ? null : Math.max(0, Number(rawVal) || 0);
+    } else if (field === 'increment') {
+        bidIncrementSlabs[index].increment = Math.max(1, Number(rawVal) || 1);
     } else {
-        bidIncrementSlabs[index][field] = Math.max(0, Number(rawVal));
+        bidIncrementSlabs[index][field] = Math.max(0, Number(rawVal) || 0);
     }
 }
 
 function addBidSlabRow() {
     const last = bidIncrementSlabs[bidIncrementSlabs.length - 1];
-    const nextMin = last && last.maxPrice ? Number(last.maxPrice) : 2000;
+    const nextMin = last && last.maxPrice !== null && last.maxPrice !== undefined
+        ? Number(last.maxPrice)
+        : 2000;
     bidIncrementSlabs.push({ minPrice: nextMin, maxPrice: null, increment: 500 });
     renderBidSlabsAdmin();
 }
@@ -2608,25 +2610,34 @@ function removeBidSlabRow(index) {
 }
 
 async function saveBidSlabs() {
-    const res = await fetch('/api/admin/bid-slabs', {
-        method: 'PUT',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ slabs: bidIncrementSlabs })
-    });
+    try {
+        const res = await fetch('/api/admin/bid-slabs', {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ slabs: bidIncrementSlabs })
+        });
 
-    const data = await res.json();
-    if (!res.ok) {
-        showAlert(data.error || 'Failed to save bid slabs.', 'error');
-        return;
-    }else showAlert(data.message || 'Bid slabs updated successfully!');
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            showAlert(data.error || 'Failed to save bid slabs.', 'error');
+            return;
+        }
 
-    bidIncrementSlabs = data.slabs;
-    renderBidSlabsAdmin();
-    showAlert('Bid increment slabs updated successfully!');
+        if (Array.isArray(data.slabs) && data.slabs.length > 0) {
+            bidIncrementSlabs = data.slabs;
+        }
+        renderBidSlabsAdmin();
+        showAlert(data.message || 'Bid increment slabs updated successfully!');
+    } catch (err) {
+        console.error('Failed to save bid slabs:', err);
+        showAlert('Network error while saving bid slabs.', 'error');
+    }
 }
+
+loadBidSlabs();
 
 // Helper used by the Auction Room to resolve increment from currentBid
 function getIncrementForPrice(currentPrice) {
