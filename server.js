@@ -443,26 +443,25 @@ function cleanupUploadedFiles(files) {
     });
 }
 
-function getVerifiedAdminFromRequest(req) {
-    const authHeader = req.headers.authorization || '';
-    if (!authHeader.startsWith('Bearer ')) return null;
-    const token = authHeader.slice(7).trim();
-    if (!token) return null;
+function isAdminPayload(user) {
+    if (!user) return false;
+    const role = String(user.role || user.userType || '').toLowerCase();
+    return user.isAdmin === true || role === 'admin' || role === 'superadmin';
+}
 
-    try {
-        const decoded = jwt.verify(token, JWT_SECRET); // use your existing JWT secret/helper
-        const role = String(decoded.role || decoded.userType || '').toLowerCase();
-        const isAdmin = decoded.isAdmin === true || role === 'admin' || role === 'superadmin';
-        return isAdmin ? decoded : null;
-    } catch {
-        return null;
-    }
+async function getOptionalAdminFromRequest(req) {
+    const authHeader = req.headers['authorization'] || '';
+    const parts = authHeader.trim().split(/\s+/);
+    if (parts.length !== 2 || parts[0].toLowerCase() !== 'bearer') return null;
+
+    const user = await verifyJwtAsync(parts[1]);
+    return isAdminPayload(user) ? user : null;
 }
 
 app.post('/api/register', registrationUploads, async (req, res) => {
     try {
         // 1. Block registration once the deadline has passed
-        const adminUser = getVerifiedAdminFromRequest(req);
+        const adminUser = await getOptionalAdminFromRequest(req);
         const isFromAdmin = Boolean(adminUser);
 
         if (!isFromAdmin && Date.now() >= REGISTRATION_DEADLINE) {
