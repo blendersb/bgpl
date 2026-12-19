@@ -144,31 +144,31 @@
         </div>
 
         <!-- COUNT DOWN BANNER -->
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 text-center shadow-xl max-w-md mx-auto">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-3">
-            <i class="fa-solid fa-clock mr-1"></i> Registration Closes In 18 Dec 2026
-        </h3>
+        <!-- <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 text-center shadow-xl max-w-md mx-auto">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-3">
+                <i class="fa-solid fa-clock mr-1"></i> Registration Closes In 18 Dec 2026
+            </h3> -->
     
-    <!-- Countdown Timer Grid -->
-    <div id="countdown-timer" class="grid grid-cols-4 gap-2 text-white">
-        <div class="bg-slate-950 border border-slate-800 p-3 rounded-2xl">
-            <span id="cd-days" class="text-2xl sm:text-3xl font-black text-amber-400">00</span>
-            <p class="text-[10px] text-slate-400 uppercase tracking-tight mt-1">Days</p>
+        <!-- Countdown Timer Grid -->
+        <!-- <div id="countdown-timer" class="grid grid-cols-4 gap-2 text-white">
+            <div class="bg-slate-950 border border-slate-800 p-3 rounded-2xl">
+                <span id="cd-days" class="text-2xl sm:text-3xl font-black text-amber-400">00</span>
+                <p class="text-[10px] text-slate-400 uppercase tracking-tight mt-1">Days</p>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 p-3 rounded-2xl">
+                <span id="cd-hours" class="text-2xl sm:text-3xl font-black text-white">00</span>
+                <p class="text-[10px] text-slate-400 uppercase tracking-tight mt-1">Hours</p>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 p-3 rounded-2xl">
+                <span id="cd-mins" class="text-2xl sm:text-3xl font-black text-white">00</span>
+                <p class="text-[10px] text-slate-400 uppercase tracking-tight mt-1">Mins</p>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 p-3 rounded-2xl">
+                <span id="cd-secs" class="text-2xl sm:text-3xl font-black text-amber-500 animate-pulse">00</span>
+                <p class="text-[10px] text-slate-400 uppercase tracking-tight mt-1">Secs</p>
+            </div>
         </div>
-        <div class="bg-slate-950 border border-slate-800 p-3 rounded-2xl">
-            <span id="cd-hours" class="text-2xl sm:text-3xl font-black text-white">00</span>
-            <p class="text-[10px] text-slate-400 uppercase tracking-tight mt-1">Hours</p>
-        </div>
-        <div class="bg-slate-950 border border-slate-800 p-3 rounded-2xl">
-            <span id="cd-mins" class="text-2xl sm:text-3xl font-black text-white">00</span>
-            <p class="text-[10px] text-slate-400 uppercase tracking-tight mt-1">Mins</p>
-        </div>
-        <div class="bg-slate-950 border border-slate-800 p-3 rounded-2xl">
-            <span id="cd-secs" class="text-2xl sm:text-3xl font-black text-amber-500 animate-pulse">00</span>
-            <p class="text-[10px] text-slate-400 uppercase tracking-tight mt-1">Secs</p>
-        </div>
-    </div>
-</div>
+    </div> -->
 
         <!-- HERO BANNER CAROUSEL & ATTRACTIVE PRIZE POOL -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -184,7 +184,7 @@
                     <p class="text-slate-400 text-sm md:text-base from-amber-400 to-yellow-300 leading-relaxed">
             Welcome to the official hub of BGPL 2027.
           </p>
-                <div class="flex flex-wrap gap-4 pt-2">
+                <div class="flex flex-wrap gap-4 pt-2 hidden">
                     <a href="/register" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-bold hover:brightness-110 shadow-lg shadow-amber-500/20 transition-all flex items-center space-x-1">
                         <span>Register Now</span>
                         <i class="fa-solid fa-arrow-right text-xs"></i>
@@ -666,35 +666,36 @@
             }
         }
 
-        // Set the target date: December 18, 2026, at 23:59:59 IST
-        const countDownDate = new Date("Dec 18, 2026 23:59:59").getTime();
+        //****************** Set the target date: December 18, 2026, at 23:59:59 IST **************
 
-        const timerInterval = setInterval(() => {
-            const now = new Date().getTime();
-            const distance = countDownDate - now;
+        // const countDownDate = new Date("Dec 18, 2026 23:59:59").getTime();
 
-            if (distance < 0) {
-                clearInterval(timerInterval);
-                document.getElementById("countdown-timer").innerHTML = `
-                    <div class="col-span-full py-4 text-rose-400 font-bold text-sm bg-slate-950 rounded-2xl border border-rose-500/20">
-                        Registration Closed
-                    </div>
-                `;
-                return;
-            }
+        // const timerInterval = setInterval(() => {
+        //     const now = new Date().getTime();
+        //     const distance = countDownDate - now;
 
-            // Time calculations for days, hours, minutes and seconds
-            const days = Math.floor(distance / (1000 * 60 * 60 * 24));
-            const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+        //     if (distance < 0) {
+        //         clearInterval(timerInterval);
+        //         document.getElementById("countdown-timer").innerHTML = `
+        //             <div class="col-span-full py-4 text-rose-400 font-bold text-sm bg-slate-950 rounded-2xl border border-rose-500/20">
+        //                 Registration Closed
+        //             </div>
+        //         `;
+        //         return;
+        //     }
 
-            // Display the result with leading zeros if needed
-            document.getElementById("cd-days").innerText = String(days).padStart(2, '0');
-            document.getElementById("cd-hours").innerText = String(hours).padStart(2, '0');
-            document.getElementById("cd-mins").innerText = String(minutes).padStart(2, '0');
-            document.getElementById("cd-secs").innerText = String(seconds).padStart(2, '0');
-        }, 1000);
+        //     // Time calculations for days, hours, minutes and seconds
+        //     const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+        //     const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        //     const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+        //     const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+        //     // Display the result with leading zeros if needed
+        //     document.getElementById("cd-days").innerText = String(days).padStart(2, '0');
+        //     document.getElementById("cd-hours").innerText = String(hours).padStart(2, '0');
+        //     document.getElementById("cd-mins").innerText = String(minutes).padStart(2, '0');
+        //     document.getElementById("cd-secs").innerText = String(seconds).padStart(2, '0');
+        // }, 1000);
 
         /////////// socil media follow button logic ///
         async function applySocialLinks() {
