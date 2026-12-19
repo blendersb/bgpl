@@ -444,7 +444,7 @@ function cleanupUploadedFiles(files) {
 }
 function verifyJwtAsync(token) {
     return new Promise((resolve) => {
-        jwt.verify(token, JWT_SECRET, (err, decoded) => {
+        jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
             if (err) return resolve(null);
             resolve(decoded || null);
         });
