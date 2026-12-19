@@ -2186,6 +2186,10 @@ function exportAuctionCSV() {
         try {
             const res = await fetch(url, {
                 method: method,
+                headers: { 
+                // Note: Do NOT set 'Content-Type': 'application/json' when sending FormData.
+                'Authorization': `Bearer ${token}` 
+                },
                 body: formData // Browser sets multipart/form-data boundary automatically
             });
 

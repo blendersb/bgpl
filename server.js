@@ -442,10 +442,30 @@ function cleanupUploadedFiles(files) {
         }
     });
 }
+
+function getVerifiedAdminFromRequest(req) {
+    const authHeader = req.headers.authorization || '';
+    if (!authHeader.startsWith('Bearer ')) return null;
+    const token = authHeader.slice(7).trim();
+    if (!token) return null;
+
+    try {
+        const decoded = jwt.verify(token, JWT_SECRET); // use your existing JWT secret/helper
+        const role = String(decoded.role || decoded.userType || '').toLowerCase();
+        const isAdmin = decoded.isAdmin === true || role === 'admin' || role === 'superadmin';
+        return isAdmin ? decoded : null;
+    } catch {
+        return null;
+    }
+}
+
 app.post('/api/register', registrationUploads, async (req, res) => {
     try {
         // 1. Block registration once the deadline has passed
-        if (Date.now() >= REGISTRATION_DEADLINE) {
+        const adminUser = getVerifiedAdminFromRequest(req);
+        const isFromAdmin = Boolean(adminUser);
+
+        if (!isFromAdmin && Date.now() >= REGISTRATION_DEADLINE) {
             cleanupUploadedFiles(req.files);
             return res.status(403).json({
                 error: 'Registration time is over. Submissions for BGPL 2027 are now closed.'
