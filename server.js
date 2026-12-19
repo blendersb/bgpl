@@ -1477,12 +1477,12 @@ app.get('/api/auction/live', async (req, res) => {
         if (!activePlayer) {
             return res.json({ status: 'IDLE' });
         }
-        // If Sold or Unsold and older than 5 minutes, return IDLE
-        const FIVE_MINUTES_MS = 5 * 60 * 1000;
+        // If Sold or Unsold and older than 10 seconds, return IDLE
+        const TEN_SECONDS_MS = 10 * 1000;
         const isFinalStatus = activePlayer.auctionStatus === 'Sold' || activePlayer.auctionStatus === 'Unsold';
         if (isFinalStatus && activePlayer.statusChangedAt) {
             const elapsed = Date.now() - new Date(activePlayer.statusChangedAt).getTime();
-            if (elapsed > FIVE_MINUTES_MS) {
+            if (elapsed > TEN_SECONDS_MS) {
                 return res.json({ status: 'IDLE' });
             }
         }
