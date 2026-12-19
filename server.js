@@ -442,17 +442,31 @@ function cleanupUploadedFiles(files) {
         }
     });
 }
+function verifyJwtAsync(token) {
+    return new Promise((resolve) => {
+        jwt.verify(token, JWT_SECRET, (err, decoded) => {
+            if (err) return resolve(null);
+            resolve(decoded || null);
+        });
+    });
+}
 
 function isAdminPayload(user) {
     if (!user) return false;
     const role = String(user.role || user.userType || '').toLowerCase();
-    return user.isAdmin === true || role === 'admin' || role === 'superadmin';
+    return (
+        user.isAdmin === true ||
+        role === 'admin' ||
+        role === 'superadmin' ||
+        Boolean(user.adminId)
+    );
 }
 
 async function getOptionalAdminFromRequest(req) {
     const authHeader = req.headers['authorization'] || '';
     const parts = authHeader.trim().split(/\s+/);
     if (parts.length !== 2 || parts[0].toLowerCase() !== 'bearer') return null;
+    if (!parts[1] || parts[1] === 'null' || parts[1] === 'undefined') return null;
 
     const user = await verifyJwtAsync(parts[1]);
     return isAdminPayload(user) ? user : null;
