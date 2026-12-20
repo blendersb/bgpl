@@ -963,7 +963,7 @@ const normalizeTeamName = (val) => {
     return trimmed.toLowerCase() === 'none' ? '' : trimmed;
 };
 
-const MIN_TEAM_SIZE = 15;
+const MIN_TEAM_SIZE = 14;
 const MIN_PLAYER_BASE_PRICE = 300;
 
 app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {

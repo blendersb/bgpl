@@ -234,88 +234,60 @@
                 `).join('');
 
             } else if (currentFilter === 'Team') {
-            const normTeam = (val) => String(val || '').trim().replace(/\s+/g, ' ').toLowerCase();
+                // --- TEAMS & SQUADS DIRECTORY VIEW ---
+                const owners = allRegistrants.filter(p => p.role === 'Team Owner' || p.role === 'Both');
+                
+                const teamNames = [...new Set([
+                    ...owners.map(o => o.teamName).filter(t => t && t !== 'None'),
+                    ...allRegistrants.map(p => p.teamName).filter(t => t && t !== 'None')
+                ])];
 
-            const owners = allRegistrants.filter(p => {
-                const r = String(p.role || '').trim().toLowerCase();
-                return r === 'team owner' || r === 'both';
-            });
+                if (teamNames.length === 0) {
+                    grid.innerHTML = `<div class="col-span-full py-16 text-center text-slate-400 bg-slate-900/40 rounded-2xl border border-slate-800">No teams formed yet.</div>`;
+                    return;
+                }
 
-            // Deduplicate team names case-insensitively across owners, teamName, AND assignedTeam
-            const teamMap = new Map();
-            const addTeam = (raw) => {
-                const clean = String(raw || '').trim().replace(/\s+/g, ' ');
-                if (!clean || clean.toLowerCase() === 'none') return;
-                const key = clean.toLowerCase();
-                if (!teamMap.has(key)) teamMap.set(key, clean);
-            };
+                // Pass allRegistrants to the open function so the modal can filter the squad live
+                grid.innerHTML = teamNames.map(teamName => {
+                    const teamOwner = owners.find(o => o.teamName === teamName) || { fullName: 'Unassigned', phone: 'N/A', photoUrl: '', email: 'N/A' };
+                    const squad = allRegistrants.filter(p => p.assignedTeam === teamName);
+                    const logoUrl = teamOwner.photoUrl || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(teamName)}`;
 
-            owners.forEach(o => addTeam(o.teamName));
-            allRegistrants.forEach(p => {
-                addTeam(p.teamName);
-                addTeam(p.assignedTeam);
-            });
+                    // Serialize data safely for the click handler
+                    const teamPayload = {
+                        teamName,
+                        logoUrl,
+                        owner: teamOwner,
+                        squad: squad
+                    };
 
-            const teamNames = Array.from(teamMap.values());
-
-            if (teamNames.length === 0) {
-                grid.innerHTML = `<div class="col-span-full py-16 text-center text-slate-400 bg-slate-900/40 rounded-2xl border border-slate-800">No teams formed yet.</div>`;
-                return;
-            }
-
-            // Store payloads in a map so quotes/special characters never break onclick HTML
-            window._teamModalPayloads = {};
-
-            grid.innerHTML = teamNames.map((teamName, idx) => {
-                const key = normTeam(teamName);
-                const teamOwner = owners.find(o => normTeam(o.teamName) === key) || {
-                    fullName: 'Unassigned',
-                    phone: 'N/A',
-                    photoUrl: '',
-                    email: 'N/A',
-                    walletBalance: 0,
-                    spent: 0
-                };
-                const squad = allRegistrants.filter(p => normTeam(p.assignedTeam) === key);
-                const logoUrl = teamOwner.photoUrl || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(teamName)}`;
-
-                const calculatedSpent = squad.reduce((sum, p) => {
-                    const isSold = String(p.auctionStatus || '').trim().toLowerCase() === 'sold';
-                    return sum + (isSold ? Number(p.soldPrice || 0) : 0);
-                }, 0);
-                const displaySpent = calculatedSpent > 0 ? calculatedSpent : Number(teamOwner.spent || 0);
-                const displayBalance = Number(teamOwner.walletBalance || 0);
-
-                window._teamModalPayloads[idx] = {
-                    teamName,
-                    logoUrl,
-                    owner: teamOwner,
-                    squad
-                };
-
-                return `
-                    <div class="glass-card rounded-2xl p-6 space-y-5 border border-slate-800 shadow-xl col-span-1 md:col-span-2 flex flex-col justify-between">
-                        <div class="flex items-center space-x-4 border-b border-slate-800 pb-4">
-                            <img src="${logoUrl}" class="w-16 h-16 rounded-full bg-slate-900 border-2 border-amber-500/40 p-1 object-cover">
-                            <div class="flex-1">
-                                <h3 class="text-xl font-black text-white">${teamName}</h3>
-                                <p class="text-xs text-amber-400 font-semibold mt-0.5"><i class="fa-solid fa-user-tie mr-1"></i> Owner: ${teamOwner.fullName}</p>
+                    return `
+                        <div class="glass-card rounded-2xl p-6 space-y-5 border border-slate-800 shadow-xl col-span-1 md:col-span-2 flex flex-col justify-between">
+                            <!-- Team Header -->
+                            <div class="flex items-center space-x-4 border-b border-slate-800 pb-4">
+                                <img src="${logoUrl}" class="w-16 h-16 rounded-full bg-slate-900 border-2 border-amber-500/40 p-1 object-cover">
+                                <div class="flex-1">
+                                    <h3 class="text-xl font-black text-white">${teamName}</h3>
+                                    <p class="text-xs text-amber-400 font-semibold mt-0.5"><i class="fa-solid fa-user-tie mr-1"></i> Owner: ${teamOwner.fullName}</p>
+                                </div>
                             </div>
-                        </div>
 
-                        <div class="grid grid-cols-3 gap-4 text-xs text-slate-300 bg-slate-950/40 p-3 rounded-xl border border-slate-800/60">
-                            <div><span class="text-slate-500 block">Total Squad Members:</span> <span class="font-bold text-white text-sm">${squad.length}</span></div>
-                            <div><span class="text-slate-500 block">Spent:</span> <span class="font-bold text-rose-400 text-sm">₹${displaySpent.toLocaleString('en-IN')}</span></div>
-                            <div><span class="text-slate-500 block">Wallet Balance:</span> <span class="font-bold text-emerald-400 text-sm">₹${displayBalance.toLocaleString('en-IN')}</span></div>
-                        </div>
+                            <!-- Summary Stats -->
+                            <div class="grid grid-cols-2 gap-4 text-xs text-slate-300 bg-slate-950/40 p-3 rounded-xl border border-slate-800/60">
+                                <div><span class="text-slate-500 block">Total Squad Members:</span> <span class="font-bold text-white text-sm">${squad.length}</span></div>
+                                <div><span class="text-slate-500 block">Spent:</span> <span class="font-bold text-emerald-400 text-sm">${(teamOwner && teamOwner.walletBalance)? Number(teamOwner.spent) : Number(0)}</span></div>
+                                <div><span class="text-slate-500 block">Wallet Balance:</span> <span class="font-bold text-emerald-400 text-sm">${(teamOwner && teamOwner.walletBalance)? Number(teamOwner.walletBalance) : Number(0)}</span></div>
+                            </div>
 
-                        <button type="button" onclick="openTeamModal(window._teamModalPayloads[${idx}])" class="w-full bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-3 rounded-xl transition text-xs flex items-center justify-center space-x-2">
-                            <i class="fa-solid fa-shield-halved"></i>
-                            <span>View Team Details & Full Squad</span>
-                        </button>
-                    </div>
-                `;
-            }).join('');
+                            <!-- Action Button -->
+                            <button onclick='openTeamModal(${JSON.stringify(teamPayload)})' class="w-full bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-3 rounded-xl transition text-xs flex items-center justify-center space-x-2">
+                                <i class="fa-solid fa-shield-halved"></i>
+                                <span>View Team Details & Full Squad</span>
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+
             } else {
                 // --- 3. DEFAULT PLAYERS VIEW ---
                 filtered = filtered.filter(p => p.role === 'Player' || p.role === 'Both');
