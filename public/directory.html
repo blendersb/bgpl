@@ -545,7 +545,7 @@ function openTeamModal(data) {
                         <tr>
                             <th class="p-3">Player Name</th>
                             <th class="p-3">Designation</th>
-                            <th class="p-3">Batting Style</th>
+                            <th class="p-3">Category</th>
                             <th class="p-3 text-right">Auction Price</th>
                         </tr>
                     </thead>
@@ -564,7 +564,7 @@ function openTeamModal(data) {
                                         ${player.teamDesignation}
                                     </span>
                                 </td>
-                                <td class="p-3 text-slate-400">${player.battingStyle || 'Right-Handed'}</td>
+                                <td class="p-3 text-slate-400">${player.category || 'N/A'}</td>
                                 <td class="p-3 text-right font-black text-emerald-400">₹${player.soldPrice || 300}</td>
                             </tr>
                         `).join('') : `<tr><td colspan="4" class="p-4 text-center text-slate-500">No players assigned to this team yet.</td></tr>`}
