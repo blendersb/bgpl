@@ -100,7 +100,7 @@
                 <h2 id="directory-header-title" class="text-2xl font-black text-white">Approved Players & Franchise Owners</h2>
                 <p class="text-xs text-slate-400">Browse verified participants ready for the auction and tournament matches.</p>
             </div>
-            <div class="relative w-full md:w-72">
+            <div id="directory-search-div" class="relative w-full md:w-72">
                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400"><i class="fa-solid fa-search"></i></span>
                 <input type="text" id="directory-search" oninput="renderDirectory()" placeholder="Search participant..." class="w-full bg-slate-950 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400 shadow-inner">
             </div>
@@ -124,7 +124,7 @@
         const urlParams = new URLSearchParams(window.location.search);
         const currentFilter = urlParams.get('filter') || 'All';
         const playerId = urlParams.get('id');
-        const franchise = urlParams.get('team');
+        const franchise = String(urlParams.get('team') || '').trim().replace(/\s+/g, ' ').toLowerCase();
         // Update page title/header based on filter
         const headerTitle = document.getElementById('directory-header-title');
         if (headerTitle) {
@@ -156,12 +156,12 @@
             if (franchise) {
                 // Use .filter() to get ALL players belonging to this franchise
                 const specificTeam = allRegistrants.filter(p => 
-                    (p.assignedTeam && p.assignedTeam !== "None" && p.assignedTeam === franchise) || 
-                    (p.teamName && p.teamName !== "None" && p.teamName === franchise)
+                    (p.assignedTeam && p.assignedTeam !== "None" &&  String(p.assignedTeam || '').trim().replace(/\s+/g, ' ').toLowerCase() === franchise) || 
+                    (p.teamName && p.teamName !== "None" && String(p.teamName || '').trim().replace(/\s+/g, ' ').toLowerCase() === franchise)
                 );
 
                 console.log("Filtering for franchise:", franchise, "Found players:", specificTeam);
-                
+                document.getElementById('directory-search-div').style.display = 'none'; // Hide search bar when filtering by franchise
                 // Check .length instead of the array variable directly
                 if (specificTeam.length > 0) {
                     allRegistrants = specificTeam; // Do NOT wrap in brackets []
@@ -169,6 +169,8 @@
                     document.getElementById('directory-grid').innerHTML = `<div class="col-span-full py-16 text-center text-slate-400 bg-slate-900/40 rounded-2xl border border-slate-800">No Franchise found with team: ${franchise}</div>`;
                     return;
                 }
+            }else {
+                document.getElementById('directory-search-div').style.display = 'block'; // Show search bar when not filtering by franchise
             }
 
             const query = document.getElementById('directory-search').value.toLowerCase();
@@ -234,170 +236,171 @@
                 `).join('');
 
             } else if (currentFilter === 'Team') {
+                 // Hide search bar for Teams view
+                 document.getElementById('directory-search-div').style.display = 'none';
+                const normTeam = (val) => String(val || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
-const normTeam = (val) => String(val || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 
+                const owners = allRegistrants.filter(p => {
 
-const owners = allRegistrants.filter(p => {
+                const r = String(p.role || '').trim().toLowerCase();
 
-const r = String(p.role || '').trim().toLowerCase();
+                return r === 'team owner' || r === 'both';
 
-return r === 'team owner' || r === 'both';
+                });
 
-});
 
 
+                // Deduplicate team names case-insensitively across owners, teamName, AND assignedTeam
 
-// Deduplicate team names case-insensitively across owners, teamName, AND assignedTeam
+                const teamMap = new Map();
 
-const teamMap = new Map();
+                const addTeam = (raw) => {
 
-const addTeam = (raw) => {
+                const clean = String(raw || '').trim().replace(/\s+/g, ' ');
 
-const clean = String(raw || '').trim().replace(/\s+/g, ' ');
+                if (!clean || clean.toLowerCase() === 'none') return;
 
-if (!clean || clean.toLowerCase() === 'none') return;
+                const key = clean.toLowerCase();
 
-const key = clean.toLowerCase();
+                if (!teamMap.has(key)) teamMap.set(key, clean);
 
-if (!teamMap.has(key)) teamMap.set(key, clean);
+                };
 
-};
 
 
+                owners.forEach(o => addTeam(o.teamName));
 
-owners.forEach(o => addTeam(o.teamName));
+                allRegistrants.forEach(p => {
 
-allRegistrants.forEach(p => {
+                addTeam(p.teamName);
 
-addTeam(p.teamName);
+                addTeam(p.assignedTeam);
 
-addTeam(p.assignedTeam);
+                });
 
-});
 
 
+                const teamNames = Array.from(teamMap.values());
 
-const teamNames = Array.from(teamMap.values());
 
 
+                if (teamNames.length === 0) {
 
-if (teamNames.length === 0) {
+                grid.innerHTML = `<div class="col-span-full py-16 text-center text-slate-400 bg-slate-900/40 rounded-2xl border border-slate-800">No teams formed yet.</div>`;
 
-grid.innerHTML = `<div class="col-span-full py-16 text-center text-slate-400 bg-slate-900/40 rounded-2xl border border-slate-800">No teams formed yet.</div>`;
+                return;
 
-return;
+                }
 
-}
 
 
+                // Store payloads in a map so quotes/special characters never break onclick HTML
 
-// Store payloads in a map so quotes/special characters never break onclick HTML
+                window._teamModalPayloads = {};
 
-window._teamModalPayloads = {};
 
 
+                grid.innerHTML = teamNames.map((teamName, idx) => {
 
-grid.innerHTML = teamNames.map((teamName, idx) => {
+                const key = normTeam(teamName);
 
-const key = normTeam(teamName);
+                const teamOwner = owners.find(o => normTeam(o.teamName) === key) || {
 
-const teamOwner = owners.find(o => normTeam(o.teamName) === key) || {
+                fullName: 'Unassigned',
 
-fullName: 'Unassigned',
+                phone: 'N/A',
 
-phone: 'N/A',
+                photoUrl: '',
 
-photoUrl: '',
+                email: 'N/A',
 
-email: 'N/A',
+                walletBalance: 0,
 
-walletBalance: 0,
+                spent: 0
 
-spent: 0
+                };
 
-};
+                const squad = allRegistrants.filter(p => normTeam(p.assignedTeam) === key);
 
-const squad = allRegistrants.filter(p => normTeam(p.assignedTeam) === key);
+                const logoUrl = teamOwner.photoUrl || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(teamName)}`;
 
-const logoUrl = teamOwner.photoUrl || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(teamName)}`;
 
 
+                const calculatedSpent = squad.reduce((sum, p) => {
 
-const calculatedSpent = squad.reduce((sum, p) => {
+                const isSold = String(p.auctionStatus || '').trim().toLowerCase() === 'sold';
 
-const isSold = String(p.auctionStatus || '').trim().toLowerCase() === 'sold';
+                return sum + (isSold ? Number(p.soldPrice || 0) : 0);
 
-return sum + (isSold ? Number(p.soldPrice || 0) : 0);
+                }, 0);
 
-}, 0);
+                const displaySpent = calculatedSpent > 0 ? calculatedSpent : Number(teamOwner.spent || 0);
 
-const displaySpent = calculatedSpent > 0 ? calculatedSpent : Number(teamOwner.spent || 0);
+                const displayBalance = Number(teamOwner.walletBalance || 0);
 
-const displayBalance = Number(teamOwner.walletBalance || 0);
 
 
+                window._teamModalPayloads[idx] = {
 
-window._teamModalPayloads[idx] = {
+                teamName,
 
-teamName,
+                logoUrl,
 
-logoUrl,
+                owner: teamOwner,
 
-owner: teamOwner,
+                squad
 
-squad
+                };
 
-};
 
 
+                return `
 
-return `
+                <div class="glass-card rounded-2xl p-6 space-y-5 border border-slate-800 shadow-xl col-span-1 md:col-span-2 flex flex-col justify-between">
 
-<div class="glass-card rounded-2xl p-6 space-y-5 border border-slate-800 shadow-xl col-span-1 md:col-span-2 flex flex-col justify-between">
+                <div class="flex items-center space-x-4 border-b border-slate-800 pb-4">
 
-<div class="flex items-center space-x-4 border-b border-slate-800 pb-4">
+                <img src="${logoUrl}" class="w-16 h-16 rounded-full bg-slate-900 border-2 border-amber-500/40 p-1 object-cover">
 
-<img src="${logoUrl}" class="w-16 h-16 rounded-full bg-slate-900 border-2 border-amber-500/40 p-1 object-cover">
+                <div class="flex-1">
 
-<div class="flex-1">
+                <h3 class="text-xl font-black text-white">${teamName}</h3>
 
-<h3 class="text-xl font-black text-white">${teamName}</h3>
+                <p class="text-xs text-amber-400 font-semibold mt-0.5"><i class="fa-solid fa-user-tie mr-1"></i> Owner: ${teamOwner.fullName}</p>
 
-<p class="text-xs text-amber-400 font-semibold mt-0.5"><i class="fa-solid fa-user-tie mr-1"></i> Owner: ${teamOwner.fullName}</p>
+                </div>
 
-</div>
+                </div>
 
-</div>
 
 
+                <div class="grid grid-cols-3 gap-4 text-xs text-slate-300 bg-slate-950/40 p-3 rounded-xl border border-slate-800/60">
 
-<div class="grid grid-cols-3 gap-4 text-xs text-slate-300 bg-slate-950/40 p-3 rounded-xl border border-slate-800/60">
+                <div><span class="text-slate-500 block">Total Squad Members:</span> <span class="font-bold text-white text-sm">${squad.length}</span></div>
 
-<div><span class="text-slate-500 block">Total Squad Members:</span> <span class="font-bold text-white text-sm">${squad.length}</span></div>
+                <div><span class="text-slate-500 block">Spent:</span> <span class="font-bold text-rose-400 text-sm">₹${displaySpent.toLocaleString('en-IN')}</span></div>
 
-<div><span class="text-slate-500 block">Spent:</span> <span class="font-bold text-rose-400 text-sm">₹${displaySpent.toLocaleString('en-IN')}</span></div>
+                <div><span class="text-slate-500 block">Wallet Balance:</span> <span class="font-bold text-emerald-400 text-sm">₹${displayBalance.toLocaleString('en-IN')}</span></div>
 
-<div><span class="text-slate-500 block">Wallet Balance:</span> <span class="font-bold text-emerald-400 text-sm">₹${displayBalance.toLocaleString('en-IN')}</span></div>
+                </div>
 
-</div>
 
 
+                <button type="button" onclick="openTeamModal(window._teamModalPayloads[${idx}])" class="w-full bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-3 rounded-xl transition text-xs flex items-center justify-center space-x-2">
 
-<button type="button" onclick="openTeamModal(window._teamModalPayloads[${idx}])" class="w-full bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500 hover:text-slate-950 font-bold py-3 rounded-xl transition text-xs flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-shield-halved"></i>
 
-<i class="fa-solid fa-shield-halved"></i>
+                <span>View Team Details & Full Squad</span>
 
-<span>View Team Details & Full Squad</span>
+                </button>
 
-</button>
+                </div>
 
-</div>
+                `;
 
-`;
-
-}).join('');
+                }).join('');
 
             } else {
                 // --- 3. DEFAULT PLAYERS VIEW ---

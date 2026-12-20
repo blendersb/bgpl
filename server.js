@@ -381,6 +381,7 @@ app.get('/api/public/data', async (req, res) => {
 
 
 app.get('/api/public/dataall', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
     try {
         const { filter } = req.query;
         const notices = await Notice.find().sort({ createdAt: -1 });
@@ -1461,6 +1462,7 @@ app.put('/api/admin/social-links', verifyAdminJwt, async (req, res) => {
 });
 
 // Public Live Auction State for OBS Overlay
+
 app.get('/api/auction/live', async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
@@ -1524,7 +1526,128 @@ app.get('/api/auction/live', async (req, res) => {
         res.status(500).json({ error: 'Failed to load live auction state.' });
     }
 });
+const auctionClients = new Set();
 
+function broadcastAuctionUpdate(payload) {
+    const message = `data: ${JSON.stringify(payload)}\n\n`;
+    for (const client of auctionClients) {
+        try {
+            client.write(message);
+        } catch (err) {
+            auctionClients.delete(client);
+        }
+    }
+}
+
+async function buildLiveAuctionPayload() {
+    const activePlayer = await Registrant.findOne({
+        auctionStatus: { $in: ['Bidding', 'Sold', 'Unsold'] },
+        statusChangedAt: { $ne: null }
+    }).sort({ statusChangedAt: -1 });
+
+    if (!activePlayer) {
+        return {
+            status: 'IDLE',
+            updatedAt: Date.now(),
+            currentBid: 0,
+            player: null,
+            team: { teamName: 'AWAITING BID', logoUrl: '' }
+        };
+    }
+
+    const TEN_SECONDS_MS = 10 * 1000;
+    const isFinalStatus = activePlayer.auctionStatus === 'Sold' || activePlayer.auctionStatus === 'Unsold';
+    const statusChangedMs = activePlayer.statusChangedAt ? new Date(activePlayer.statusChangedAt).getTime() : 0;
+
+    if (isFinalStatus && statusChangedMs && (Date.now() - statusChangedMs > TEN_SECONDS_MS)) {
+        return {
+            status: 'IDLE',
+            updatedAt: Date.now(),
+            currentBid: 0,
+            player: null,
+            team: { teamName: 'AWAITING BID', logoUrl: '' }
+        };
+    }
+
+    let teamLogoUrl = '';
+    const targetTeam = (activePlayer.assignedTeam || '').trim();
+    if (targetTeam) {
+        const escapedTeam = targetTeam.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const teamOwner = await Registrant.findOne({
+            role: { $in: ['Team Owner', 'Both'] },
+            teamName: { $regex: new RegExp(`^${escapedTeam}$`, 'i') }
+        }).select('teamLogoUrl teamName');
+        if (teamOwner) {
+            teamLogoUrl = teamOwner.teamLogoUrl || '';
+        }
+    }
+
+    const status = (activePlayer.auctionStatus || 'IDLE').toUpperCase();
+    return {
+        status,
+        lotId: String(activePlayer._id),
+        updatedAt: statusChangedMs || Date.now(),
+        remainingFinalMs: isFinalStatus && statusChangedMs
+            ? Math.max(0, TEN_SECONDS_MS - (Date.now() - statusChangedMs))
+            : null,
+        currentBid: activePlayer.soldPrice > 0 ? activePlayer.soldPrice : activePlayer.basePrice,
+        player: {
+            playerId: activePlayer.playerId || '',
+            fullName: activePlayer.fullName,
+            category: activePlayer.category,
+            style: activePlayer.style,
+            age: activePlayer.age,
+            address: activePlayer.address,
+            basePrice: activePlayer.basePrice,
+            photoUrl: activePlayer.photoUrl
+        },
+        team: {
+            teamName: targetTeam || 'AWAITING BID',
+            logoUrl: teamLogoUrl
+        }
+    };
+}
+
+// Call this inside your auction admin routes right after updating Registrant
+async function pushLiveAuctionUpdate(type = 'LIVE_UPDATE') {
+    const liveData = await buildLiveAuctionPayload();
+    broadcastAuctionUpdate({
+        type,
+        liveData
+    });
+    return liveData;
+}
+
+app.get('/api/auction/stream', async (req, res) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    auctionClients.add(res);
+
+    try {
+        const initialLive = await buildLiveAuctionPayload();
+        res.write(`data: ${JSON.stringify({ type: initialLive.status, liveData: initialLive })}\n\n`);
+    } catch (err) {
+        res.write(': connected\n\n');
+    }
+
+    const keepAlive = setInterval(() => {
+        try {
+            res.write(': ping\n\n');
+        } catch (err) {
+            clearInterval(keepAlive);
+            auctionClients.delete(res);
+        }
+    }, 20000);
+
+    req.on('close', () => {
+        clearInterval(keepAlive);
+        auctionClients.delete(res);
+    });
+});
 // Start Server
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Modular BGPL Server active at http://localhost:${PORT}`));
