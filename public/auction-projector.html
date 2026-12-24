@@ -1208,63 +1208,204 @@
             }
         });
 
-        async function pollLiveStage() {
-            if (isPollingLive) return;
-            isPollingLive = true;
+       let auctionEventSource = null;
+let idleResetTimer = null;
+let pendingRosterSync = false;
+let fallbackPollTimer = null;
+let lastLotKey = '';
 
-            const indicator = document.getElementById('live-link-indicator');
-            try {
-                const res = await fetch('/api/auction/live', { cache: 'no-store' });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const liveData = await res.json();
-                latestLiveData = liveData;
+function setLiveIndicator(state) {
+    const indicator = document.getElementById('live-link-indicator');
+    if (!indicator) return;
 
-                renderSpotlightStage(liveData, cachedPlayers);
+    if (state === 'live') {
+        indicator.className = 'px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        indicator.innerHTML = '<i class="fa-solid fa-bolt mr-1.5"></i> LIVE SYNC';
+    } else {
+        indicator.className = 'px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        indicator.innerHTML = '<i class="fa-solid fa-rotate mr-1.5"></i> RECONNECTING';
+    }
+}
 
-                const status = String(liveData.status || '').toUpperCase();
-                if (status === 'SOLD' && Date.now() - lastRosterSync > 1000) {
-                    pollRosterStage(true);
-                } else {
-                    const franchises = collectFranchises(cachedPlayers, liveData.team?.teamName || '');
-                    renderFranchiseBoard(franchises);
-                }
+function scheduleIdleTransition(remainingMs) {
+    if (idleResetTimer) {
+        clearTimeout(idleResetTimer);
+        idleResetTimer = null;
+    }
+    if (typeof remainingMs !== 'number' || remainingMs <= 0) return;
 
-                indicator.className = 'px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-                indicator.innerHTML = '<i class="fa-solid fa-satellite-dish mr-1.5"></i> LIVE SYNC';
-            } catch (err) {
-                console.error('Live stage poll error:', err);
-                indicator.className = 'px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-amber-500/15 text-amber-300 border border-amber-500/30';
-                indicator.innerHTML = '<i class="fa-solid fa-rotate mr-1.5"></i> RETRYING';
-            } finally {
-                isPollingLive = false;
-            }
+    idleResetTimer = setTimeout(() => {
+        const idleData = {
+            status: 'IDLE',
+            updatedAt: Date.now(),
+            currentBid: 0,
+            player: null,
+            team: { teamName: 'AWAITING BID', logoUrl: '' }
+        };
+        applyLiveAuctionState(idleData, 'IDLE');
+    }, remainingMs);
+}
+
+function applyLiveAuctionState(liveData, eventType = '') {
+    if (!liveData || typeof liveData !== 'object') return;
+
+    const status = String(liveData.status || eventType || 'IDLE').toUpperCase();
+    const isSold = status === 'SOLD' || String(eventType || '').toUpperCase() === 'SOLD';
+
+    latestLiveData = liveData;
+    lastLotKey = `${status}|${liveData.lotId || liveData.player?.playerId || ''}|${liveData.currentBid ?? ''}|${liveData.team?.teamName || ''}`;
+
+    // Always auto-render incoming live/SSE updates
+    renderSpotlightStage(liveData, cachedPlayers);
+
+    if (status === 'SOLD' || status === 'UNSOLD') {
+        scheduleIdleTransition(
+            typeof liveData.remainingFinalMs === 'number' ? liveData.remainingFinalMs : 10000
+        );
+    } else if (idleResetTimer) {
+        clearTimeout(idleResetTimer);
+        idleResetTimer = null;
+    }
+
+    if (isSold) {
+        pollRosterStage(true);
+    } else {
+        const franchises = collectFranchises(cachedPlayers, liveData.team?.teamName || '');
+        renderFranchiseBoard(franchises);
+    }
+}
+async function pollLiveStage() {
+    if (isPollingLive) return;
+    isPollingLive = true;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2500);
+
+    try {
+        const res = await fetch('/api/auction/live', {
+            cache: 'no-store',
+            signal: controller.signal
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const liveData = await res.json();
+        applyLiveAuctionState(liveData, liveData.status);
+    } catch (err) {
+        if (err?.name !== 'AbortError') console.error('Live stage sync error:', err);
+        if (!auctionEventSource || auctionEventSource.readyState !== EventSource.OPEN) {
+            setLiveIndicator('reconnecting');
         }
+    } finally {
+        clearTimeout(timeout);
+        isPollingLive = false;
+    }
+}
 
-        async function pollRosterStage(force = false) {
-            if (isPollingRoster) return;
-            if (!force && Date.now() - lastRosterSync < 3500) return;
+async function pollRosterStage(force = false) {
+    if (isPollingRoster) {
+        if (force) pendingRosterSync = true;
+        return;
+    }
+    if (!force && Date.now() - lastRosterSync < 4000) return;
 
-            isPollingRoster = true;
-            try {
-                const res = await fetch('/api/public/dataall', { cache: 'no-store' });
-                if (!res.ok) return;
-                const payload = await res.json();
-                if (Array.isArray(payload.players)) {
-                    cachedPlayers = payload.players;
-                    lastRosterSync = Date.now();
-                    const franchises = collectFranchises(cachedPlayers, latestLiveData.team?.teamName || '');
-                    renderFranchiseBoard(franchises);
-                }
-            } catch (err) {
-                console.error('Roster stage poll error:', err);
-            } finally {
-                isPollingRoster = false;
+    isPollingRoster = true;
+    pendingRosterSync = false;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+
+    try {
+        const res = await fetch('/api/public/dataall', {
+            cache: 'no-store',
+            signal: controller.signal
+        });
+        if (!res.ok) return;
+        const payload = await res.json();
+        if (Array.isArray(payload.players)) {
+            cachedPlayers = payload.players;
+            lastRosterSync = Date.now();
+            if (latestLiveData) {
+                renderSpotlightStage(latestLiveData, cachedPlayers);
             }
+            const franchises = collectFranchises(cachedPlayers, latestLiveData?.team?.teamName || '');
+            renderFranchiseBoard(franchises);
         }
+    } catch (err) {
+        if (err?.name !== 'AbortError') console.error('Roster stage sync error:', err);
+    } finally {
+        clearTimeout(timeout);
+        isPollingRoster = false;
+        if (pendingRosterSync) {
+            pendingRosterSync = false;
+            pollRosterStage(true);
+        }
+    }
+}
 
-        pollRosterStage(true).then(() => pollLiveStage());
-        setInterval(pollLiveStage, 600);
-        setInterval(() => pollRosterStage(false), 3500);
+function startFallbackSafetyPoll() {
+    if (fallbackPollTimer) return;
+    fallbackPollTimer = setInterval(() => {
+        if (!auctionEventSource || auctionEventSource.readyState !== EventSource.OPEN) {
+            pollLiveStage();
+        }
+    }, 1500);
+}
+
+function startLiveAuctionStream() {
+    if (auctionEventSource) {
+        auctionEventSource.close();
+    }
+
+    setLiveIndicator('reconnecting');
+    auctionEventSource = new EventSource(`/api/auction/stream?t=${Date.now()}`);
+    auctionEventSource.onmessage = (e) => console.log('SSE:', e.data);
+
+    auctionEventSource.onopen = () => {
+        setLiveIndicator('live');
+        pollLiveStage();
+    };
+
+    const onStreamEvent = (event) => {
+        if (!event.data) return;
+        try {
+            const parsed = JSON.parse(event.data);
+            setLiveIndicator('live');
+            const liveData = parsed.liveData || parsed;
+            applyLiveAuctionState(liveData, event.type || parsed.type || liveData.status);
+        } catch (err) {
+            console.error('SSE parse error:', err);
+        }
+    };
+
+    auctionEventSource.onmessage = onStreamEvent;
+    for (const name of ['BID', 'SOLD', 'UNSOLD', 'IDLE', 'LIVE_UPDATE']) {
+        auctionEventSource.addEventListener(name, onStreamEvent);
+    }
+
+    auctionEventSource.onerror = () => {
+        setLiveIndicator('reconnecting');
+    };
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+        pollLiveStage();
+        if (!auctionEventSource || auctionEventSource.readyState === EventSource.CLOSED) {
+            startLiveAuctionStream();
+        }
+    }
+});
+
+window.addEventListener('beforeunload', () => {
+    if (idleResetTimer) clearTimeout(idleResetTimer);
+    if (fallbackPollTimer) clearInterval(fallbackPollTimer);
+    if (auctionEventSource) auctionEventSource.close();
+});
+
+pollRosterStage(true).finally(() => {
+    pollLiveStage();
+    startLiveAuctionStream();
+    startFallbackSafetyPoll();
+});
     </script>
 </body>
 </html>

@@ -1093,6 +1093,7 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
         delete updatePayload.walletBalance;
 
         const updated = await Registrant.findByIdAndUpdate(req.params.id, updatePayload, { new: true });
+        pushLiveAuctionUpdate();
         res.json({ success: true, updated, message: 'Auction details saved successfully!' });
     } catch (err) {
         console.error("Auction update error:", err);
@@ -1174,9 +1175,16 @@ app.delete('/api/admin/notices/:id', verifyAdminJwt, async (req, res) => {
 
 // Manage Matches CRUD
 app.post('/api/admin/matches', verifyAdminJwt, async (req, res) => {
-    const match = new Match(req.body);
-    await match.save();
-    res.status(201).json({ success: true, match });
+    try {
+        const match = new Match({
+            ...req.body,
+            status: req.body.status || 'Scheduled'
+        });
+        await match.save();
+        res.status(201).json({ success: true, match });
+    } catch (err) {
+        res.status(400).json({ error: err.message || 'Failed to schedule match.' });
+    }
 });
 
 app.delete('/api/admin/matches/:id', verifyAdminJwt, async (req, res) => {

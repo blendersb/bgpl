@@ -41,7 +41,15 @@ function showAlert(msg, isError = false) {
     }, 4000);
 }
 
-
+function esc(val) {
+    return String(val ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[ch]));
+}
 function compressImage(file, maxSizeKB = 150, maxWidth = 800, quality = 0.7) {
     return new Promise((resolve, reject) => {
         // If file is already smaller than target, return it as-is

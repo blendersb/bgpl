@@ -406,7 +406,7 @@
         </div>
 
         <!-- TAB 4: COMMITTEE & MATCHES SETUP -->
-       <div id="tab-committee" class="space-y-6 admin-tab hidden">
+    <div id="tab-committee" class="space-y-6 admin-tab hidden">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
         <!-- Left Column: Add/Edit Committee Member + Existing Members List -->
         <div class="space-y-6">
@@ -456,25 +456,45 @@
         </div>
 
         <!-- Right Column: Schedule Match Fixture -->
+    <div class="space-y-6">
+        <!-- Right Column: Schedule Match Fixture -->
         <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
             <h3 class="text-lg font-bold text-white">
                 <i class="fa-solid fa-calendar-days mr-2 text-indigo-400"></i> Schedule Match Fixture
             </h3>
             <form onsubmit="handleCreateMatch(event)" class="space-y-3">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input type="text" id="match-teama" placeholder="Team A Name" required class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
-                    <input type="text" id="match-teamb" placeholder="Team B Name" required class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                    <select id="match-teama" required class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                        <option value="">Select Team A...</option>
+                    </select>
+                    <select id="match-teamb" required class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                        <option value="">Select Team B...</option>
+                    </select>
                 </div>
                 <input type="text" id="match-venue" placeholder="Venue Ground Name" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
                 <input type="datetime-local" id="match-date" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
                 <button type="submit" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition">Schedule Match</button>
             </form>
         </div>
-    </div>
-</div>
-
-            
+        <!-- Scheduled Matches List -->
+        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-white">
+                    <i class="fa-solid fa-list-check mr-2 text-emerald-400"></i> Scheduled Matches
+                </h3>
+                <button type="button" onclick="loadAdminMatches()" class="text-xs font-bold text-slate-300 hover:text-white bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg transition">
+                    <i class="fa-solid fa-rotate mr-1"></i> Refresh
+                </button>
+            </div>
+            <div id="admin-matches-list" class="space-y-2.5 text-sm text-slate-300">
+                <div class="text-slate-400 text-xs">Loading matches...</div>
+            </div>
         </div>
+    </div>
+    </div>
+    </div>
+
+    
 
         <!-- TAB 5: ABOUT & RULES MANAGER -->
     <div id="tab-about-rules" class="space-y-6 admin-tab hidden">
@@ -2408,26 +2428,79 @@ function exportAuctionCSV() {
 
     async function handleCreateMatch(e) {
         e.preventDefault();
-        await fetch('/api/admin/matches', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-            body: JSON.stringify({
-                teamA: document.getElementById('match-teama').value,
-                teamB: document.getElementById('match-teamb').value,
-                venue: document.getElementById('match-venue').value,
-                matchDate: document.getElementById('match-date').value
-            })
-        });
-        showAlert("Match fixture scheduled successfully!");
-        e.target.reset();
+        const teamA = normalizeTeamName(document.getElementById('match-teama').value);
+        const teamB = normalizeTeamName(document.getElementById('match-teamb').value);
+
+        if (!teamA || !teamB) {
+            showAlert('Please select both Team A and Team B.');
+            return;
+        }
+        if (teamA.toLowerCase() === teamB.toLowerCase()) {
+            showAlert('Team A and Team B must be different.');
+            return;
+        }
+
+        const payload = {
+            teamA,
+            teamB,
+            venue: document.getElementById('match-venue').value.trim(),
+            matchDate: document.getElementById('match-date').value,
+            status: 'Scheduled'
+        };
+
+        try {
+            const res = await fetch('/api/admin/matches', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || data.message || `HTTP ${res.status}`);
+
+            showAlert('Match fixture scheduled successfully!');
+            e.target.reset();
+            await loadPublicData();
+        } catch (err) {
+            console.error('Create match error:', err);
+            showAlert(`Failed to schedule match: ${err.message}`);
+        }
     }
+    async function deleteAdminMatch(encodedId) {
+        if (!encodedId) return;
+        try {
+            const res = await fetch(`/api/admin/matches/${encodedId}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data.error || data.message || `HTTP ${res.status}`);
+            }
+            showAlert('Match deleted.');
+            await loadAdminMatches();
+        } catch (err) {
+            console.error('Delete match error:', err);
+            showAlert(`Failed to delete match: ${err.message}`);
+        }
+    }
+
+    function escapeMatchHtml(val) {
+    return String(val ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+}
+
+
     let allRules = [];
 
     // Load About & Rules Data
     async function loadPublicData() {
         const tbody = document.getElementById('admin-prizes-table');
         const committeeTbody = document.getElementById('admin-committee-table');
-        const res = await fetch('/api/public/data');
+        const res = await fetch('/api/public/dataall');
         if (res.ok) {
             const data = await res.json();
             // Load About
@@ -2437,7 +2510,8 @@ function exportAuctionCSV() {
             }
             // Load Rules
             allRules = data.rules || [];
-
+            if(data.matches) await loadAdminMatches(data.matches);
+            if(data.players) await loadMatchTeamDropdowns(data.players)
             if (data.notices){
                 document.getElementById('notices-list').innerHTML = data.notices.map(n => `
                     <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 flex justify-between items-center ">
@@ -2499,6 +2573,154 @@ function exportAuctionCSV() {
                 }
 
             renderRulesList();
+        }
+    }
+
+    function normalizeTeamName(val) {
+        return String(val || '').trim().replace(/\s+/g, ' ');
+    }
+    function extractTeamNames(players = []) {
+        const teamMap = new Map();
+        const addTeam = (raw) => {
+            const clean = normalizeTeamName(raw);
+            if (!clean || clean.toLowerCase() === 'none') return;
+            const key = clean.toLowerCase();
+            if (!teamMap.has(key)) teamMap.set(key, clean);
+        };
+
+        players.forEach((p) => {
+            const role = String(p.role || '').trim().toLowerCase();
+            if (role === 'team owner' || role === 'both') {
+                addTeam(p.teamName);
+            }
+            addTeam(p.assignedTeam);
+            addTeam(p.team);
+            if (role !== 'team owner' && role !== 'both') {
+                addTeam(p.teamName);
+            }
+        });
+
+        return Array.from(teamMap.values()).sort((a, b) => a.localeCompare(b));
+    }
+
+    function fillSelectOptions(selectEl, teams, placeholder) {
+        if (!selectEl) return;
+        const prev = selectEl.value;
+        selectEl.innerHTML = `<option value="">${placeholder}</option>` + teams.map((team) => {
+            const safe = escapeMatchHtml(team);
+            return `<option value="${safe}">${safe}</option>`;
+        }).join('');
+        if (prev && teams.includes(prev)) {
+            selectEl.value = prev;
+        }
+    }
+    function syncMatchTeamDropdowns() {
+        const selectA = document.getElementById('match-teama');
+        const selectB = document.getElementById('match-teamb');
+        if (!selectA || !selectB) return;
+
+        const valA = selectA.value.trim().toLowerCase();
+        const valB = selectB.value.trim().toLowerCase();
+
+        if (valA && valA === valB) {
+            selectB.value = '';
+        }
+
+        const activeB = selectB.value.trim().toLowerCase();
+        const activeA = selectA.value.trim().toLowerCase();
+
+        Array.from(selectA.options).forEach((opt) => {
+            if (!opt.value) {
+                opt.disabled = false;
+                return;
+            }
+            opt.disabled = activeB !== '' && opt.value.trim().toLowerCase() === activeB;
+        });
+
+        Array.from(selectB.options).forEach((opt) => {
+            if (!opt.value) {
+                opt.disabled = false;
+                return;
+            }
+            opt.disabled = activeA !== '' && opt.value.trim().toLowerCase() === activeA;
+        });
+    }
+
+    function bindMatchTeamDropdownEvents() {
+        const selectA = document.getElementById('match-teama');
+        const selectB = document.getElementById('match-teamb');
+        if (!selectA || !selectB) return;
+
+        selectA.addEventListener('change', syncMatchTeamDropdowns);
+        selectB.addEventListener('change', syncMatchTeamDropdowns);
+
+        const form = selectA.closest('form');
+        if (form) {
+            form.addEventListener('reset', () => {
+                requestAnimationFrame(syncMatchTeamDropdowns);
+            });
+        }
+    }
+    async function loadMatchTeamDropdowns(players) {
+        const selectA = document.getElementById('match-teama');
+        const selectB = document.getElementById('match-teamb');
+        if (!selectA || !selectB) return;
+
+        try {
+            const teams = extractTeamNames(Array.isArray(players) ? players : []);
+
+            fillSelectOptions(selectA, teams, teams.length ? 'Select Team A...' : 'No teams found');
+            fillSelectOptions(selectB, teams, teams.length ? 'Select Team B...' : 'No teams found');
+            syncMatchTeamDropdowns();
+        } catch (err) {
+            console.error('Failed to load team dropdowns:', err);
+            fillSelectOptions(selectA, [], 'Failed to load teams');
+            fillSelectOptions(selectB, [], 'Failed to load teams');
+            syncMatchTeamDropdowns();
+        }
+    }
+
+    async function loadAdminMatches(matches) {
+        const container = document.getElementById('admin-matches-list');
+        if (!container) return;
+
+        try {
+            
+            if (matches.length === 0) {
+                container.innerHTML = `<div class="p-4 rounded-xl bg-slate-900/60 border border-slate-700/60 text-slate-400 text-xs text-center">No scheduled matches yet.</div>`;
+                return;
+            }
+
+            container.innerHTML = matches.map((m) => {
+                const id = encodeURIComponent(String(m._id || m.id || ''));
+                const dateLabel = m.matchDate
+                    ? new Date(m.matchDate).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+                    : 'TBD';
+
+                return `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-900 border border-slate-700/80">
+                        <div class="space-y-1 min-w-0">
+                            <div class="font-extrabold text-white truncate">
+                                ${escapeMatchHtml(m.teamA)} <span class="text-amber-400 text-xs mx-1">VS</span> ${escapeMatchHtml(m.teamB)}
+                            </div>
+                            <div class="text-xs text-slate-400 flex flex-wrap gap-x-3 gap-y-1">
+                                <span><i class="fa-regular fa-clock mr-1 text-indigo-400"></i>${escapeMatchHtml(dateLabel)}</span>
+                                <span><i class="fa-solid fa-location-dot mr-1 text-amber-400"></i>${escapeMatchHtml(m.venue)}</span>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onclick="deleteAdminMatch('${id}')"
+                            class="shrink-0 bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold px-3 py-1.5 rounded-lg text-xs transition"
+                        >
+                            <i class="fa-solid fa-trash mr-1"></i> Delete
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        } catch (err) {
+            console.error('Failed to load admin matches:', err);
+            container.innerHTML = `<div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">Could not load matches.</div>`;
         }
     }
 
@@ -3151,6 +3373,7 @@ async function compressImage(file, maxSizeKB = 150, maxWidth = 800, quality = 0.
     loadConfig();
     // Ensure loadPublicData() is called when initializing the admin dashboard
     loadPublicData();
+    bindMatchTeamDropdownEvents();
     // Initialize Admin Dashboard Data
     loadAdminData();
 </script>

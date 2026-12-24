@@ -465,6 +465,7 @@
 </div>
     <!-- FRONTEND DATA HYDRATION SCRIPT -->
     <script>
+        let teamLogoMap = new Map();
         let globalRegistrants = [];
         fetch('/api/public/dataall')
             .then(res => res.json())
@@ -482,24 +483,63 @@
                     document.getElementById('carousel-img').src = data.slides[0].imageUrl;
                     document.getElementById('carousel-caption').innerText = data.slides[0].caption || 'Bamundi Gram Premier League Season 2027';
                 }
+                // Build normalized team name -> logo URL map from data.players
+                
+                if (Array.isArray(data.players)) {
+                    data.players.forEach((p) => {
+                        const role = String(p.role || '').trim().toLowerCase();
+                        const isOwner = role === 'team owner' || role === 'both';
+                        const name = String(p.teamName || p.assignedTeam || '').trim().replace(/\s+/g, ' ');
+                        const logo = String(p.teamLogoUrl || p.logoUrl || '').trim();
+                        if (!name || !logo) return;
 
+                        const key = name.toLowerCase();
+                        if (isOwner || !teamLogoMap.has(key)) {
+                            teamLogoMap.set(key, logo);
+                        }
+                    });
+                }
                 // Fixtures Grid
+            
                 const matchesGrid = document.getElementById('matches-grid');
-                if (data.matches && data.matches.length > 0) {
-                    matchesGrid.innerHTML = data.matches.map(m => `
-                        <div class="glass-card rounded-2xl p-5 shadow-xl space-y-3 hover:border-slate-700 transition">
-                            <div class="flex justify-between items-center text-xs font-semibold">
-                                <span class="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-2.5 py-1 rounded-md">Scheduled</span>
-                                <span class="text-slate-400"><i class="fa-regular fa-clock mr-1"></i>${new Date(m.matchDate).toLocaleDateString()}</span>
+                if (!matchesGrid) return;
+
+                if (Array.isArray(data.matches) && data.matches.length > 0) {
+                    matchesGrid.innerHTML = data.matches.map((m) => {
+                        const dateStr = m.matchDate
+                            ? new Date(m.matchDate).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+                            : 'TBD';
+
+                        return `
+                            <div class="group glass-card rounded-2xl p-5 shadow-xl space-y-4 border border-slate-800/80 hover:border-amber-500/40 hover:-translate-y-0.5 transition duration-200">
+                                <div class="flex justify-between items-center text-[11px] font-semibold gap-2">
+                                    <span class="bg-indigo-500/10 text-indigo-300 border border-indigo-500/25 px-2.5 py-1 rounded-full">
+                                        ${esc(m.status || 'Scheduled')}
+                                    </span>
+                                    <span class="text-slate-400 truncate">
+                                        <i class="fa-regular fa-clock mr-1 text-amber-400"></i>${esc(dateStr)}
+                                    </span>
+                                </div>
+
+                                <div class="flex items-start justify-between gap-2 py-1">
+                                    ${getTeamBadgeHtml(m.teamA)}
+
+                                    <div class="flex flex-col items-center justify-center pt-7 sm:pt-9 shrink-0">
+                                        <span class="text-xs font-black tracking-wider text-amber-300 bg-amber-500/15 border border-amber-500/30 px-3 py-1 rounded-full shadow-inner">
+                                            VS
+                                        </span>
+                                    </div>
+
+                                    ${getTeamBadgeHtml(m.teamB)}
+                                </div>
+
+                                <p class="text-xs text-slate-400 pt-3 border-t border-slate-800/80 flex items-center justify-center gap-1.5 text-center">
+                                    <i class="fa-solid fa-location-dot text-amber-400 shrink-0"></i>
+                                    <span class="truncate">${esc(m.venue)}</span>
+                                </p>
                             </div>
-                            <div class="flex justify-between items-center py-2">
-                                <span class="font-black text-white text-lg">${m.teamA}</span>
-                                <span class="text-xs font-bold text-amber-400 px-2 py-1 bg-amber-500/10 rounded">VS</span>
-                                <span class="font-black text-white text-lg">${m.teamB}</span>
-                            </div>
-                            <p class="text-xs text-slate-400 pt-2 border-t border-slate-800 flex items-center"><i class="fa-solid fa-location-dot mr-1.5 text-amber-500"></i>${m.venue}</p>
-                        </div>
-                    `).join('');
+                        `;
+                    }).join('');
                 } else {
                     matchesGrid.innerHTML = `<div class="col-span-full p-8 text-center glass-card rounded-2xl text-slate-400 text-sm">No matches scheduled at the moment. Check back soon!</div>`;
                 }
@@ -529,7 +569,7 @@
                 
                 // Render Dynamic About Section
                 if (data.about) {
-                    console.log("About Section Data:", data.about);
+                    //console.log("About Section Data:", data.about);
                     document.getElementById('about-title').innerText = data.about.title || 'About the League';
                     document.getElementById('about-content').innerText = data.about.content || '';
                 }
@@ -537,7 +577,7 @@
                 // Render Dynamic Rules Grid
                 const rulesGrid = document.getElementById('rules-grid');
                 if (data.rules && data.rules.length > 0) {
-                    console.log("Rules Section Data:", data.rules);
+                    //console.log("Rules Section Data:", data.rules);
                     rulesGrid.innerHTML = data.rules.map(r => `
                         <div class="p-4 bg-slate-900/80 rounded-2xl border border-slate-800 space-y-1">
                             <p class="font-bold text-amber-400 text-sm">${r.ruleNumber}. ${r.title}</p>
@@ -791,6 +831,39 @@
         if (typeof showAlert === 'function') showAlert(data.message || 'Links saved!', false);
         applySocialLinks();
     }
+
+    function getTeamBadgeHtml(teamName) {
+            const cleanName = String(teamName || 'TBD').trim();
+            const logoUrl = teamLogoMap.get(cleanName.toLowerCase()) || '';
+            const initials = cleanName
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((w) => w[0])
+                .join('')
+                .toUpperCase() || '?';
+
+            const avatarHtml = logoUrl
+                ? `<img src="${esc(logoUrl)}" alt="${esc(cleanName)}"
+                        class="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover ring-2 ring-slate-700/80 shadow-xl bg-slate-900 group-hover:ring-amber-400/60 transition"
+                        onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+                <div class="hidden w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-indigo-500/30 to-amber-500/20 border border-slate-600/80 flex items-center justify-center text-xl font-black text-amber-300 shadow-xl">
+                    ${esc(initials)}
+                </div>`
+                : `<div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-indigo-500/30 to-amber-500/20 border border-slate-600/80 flex items-center justify-center text-xl font-black text-amber-300 shadow-xl">
+                    ${esc(initials)}
+                </div>`;
+
+            return `
+                <div class="flex flex-col items-center gap-2 flex-1 min-w-0">
+                    ${avatarHtml}
+                    <span class="text-[11px] sm:text-xs font-bold text-slate-100 text-center leading-tight line-clamp-2 w-full">
+                        ${esc(cleanName)}
+                    </span>
+                </div>
+            `;
+        }
+        
 
 
     applySocialLinks();
