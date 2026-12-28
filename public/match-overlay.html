@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BGPL Match Streaming Overlay</title>
+  <style>
+    :root { color-scheme:dark;font-family:Inter,system-ui,sans-serif;color:#fff; }
+    * { box-sizing:border-box; }
+    html,body { width:100%;height:100%;margin:0;overflow:hidden;background:transparent; }
+    body { --accent:#fbbf24;--accent2:#38bdf8; }
+    body[data-theme="gold"] { --accent:#fde68a;--accent2:#fb923c; }
+    body[data-theme="green"] { --accent:#86efac;--accent2:#34d399; }
+    body[data-theme="purple"] { --accent:#e9d5ff;--accent2:#c084fc; }
+    .overlay { position:absolute;left:50%;bottom:4vh;transform:translateX(-50%);width:min(92vw,1250px);filter:drop-shadow(0 18px 40px #000b); }
+    .scorebug { display:grid;grid-template-columns:1.1fr 1.25fr 1.1fr;align-items:stretch;min-height:112px;border:1px solid #ffffff48;border-radius:16px;overflow:hidden;background:linear-gradient(120deg,#07111ff2,#111c2df2 55%,#07111ff2);backdrop-filter:blur(12px);box-shadow:0 14px 45px #0008,inset 0 1px #ffffff21; }
+    .team { display:flex;align-items:center;gap:12px;padding:14px 20px;background:linear-gradient(130deg,#0e2234ef,#0d1828ed); }
+    .team.right { justify-content:flex-end;text-align:right;background:linear-gradient(130deg,#101b28ed,#0b2a24ef); }
+    .team-badge { width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:#17283b;border:2px solid var(--accent2);font-weight:900;font-size:.72rem;color:var(--accent); }
+    .team-name { font-size:clamp(11px,1.4vw,18px);font-weight:900;text-transform:uppercase;letter-spacing:.04em;line-height:1.1; }
+    .team-score { margin-top:5px;color:#cbd5e1;font-size:clamp(11px,1.2vw,15px);font-weight:800;font-variant-numeric:tabular-nums; }
+    .center { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px;border-left:1px solid #ffffff18;border-right:1px solid #ffffff18;text-align:center; }
+    .match-state { color:var(--accent);font-size:10px;font-weight:1000;letter-spacing:.2em;text-transform:uppercase; }
+    .match-main { font-size:clamp(13px,1.5vw,20px);font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%; }
+    .match-detail { color:#cbd5e1;font-size:clamp(9px,1vw,12px);font-weight:700; }
+    .lower-row { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;margin-top:5px;border:1px solid #ffffff20;border-radius:11px;background:#07111fe8;backdrop-filter:blur(10px);font-size:clamp(9px,1vw,12px);font-weight:800; }
+    .recent { display:flex;align-items:center;gap:5px; }
+    .ball { display:grid;place-items:center;min-width:24px;height:24px;padding:0 4px;border-radius:50%;background:#273449;border:1px solid #ffffff1c;color:#fff; }
+    .ball.wicket { background:#991b1b;border-color:#fb7185; }.ball.boundary { background:#854d0e;border-color:#fbbf24; }.ball.extra { background:#075985;border-color:#38bdf8; }
+    .players { color:#e2e8f0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
+    .players strong { color:var(--accent); }
+    body[data-layout="compact"] .overlay { width:auto;min-width:min(60vw,650px);right:2vw;left:auto;top:3vh;bottom:auto;transform:none; }
+    body[data-layout="compact"] .scorebug { min-height:76px;grid-template-columns:1fr 1fr 1fr;border-radius:11px; }
+    body[data-layout="compact"] .team { padding:9px 12px;gap:8px; }
+    body[data-layout="compact"] .team-badge { width:34px;height:34px;font-size:9px; }
+    body[data-layout="compact"] .center { padding:8px;gap:3px; }
+    body[data-layout="compact"] .lower-row { display:none; }
+    body[data-layout="full"] .overlay { top:50%;bottom:auto;width:min(92vw,1400px);transform:translate(-50%,-50%); }
+    body[data-layout="full"] .scorebug { min-height:clamp(180px,30vh,330px);border-radius:26px; }
+    body[data-layout="full"] .team { padding:clamp(18px,3vw,44px);gap:clamp(12px,2vw,28px); }
+    body[data-layout="full"] .team-badge { width:clamp(60px,8vw,112px);height:clamp(60px,8vw,112px);font-size:clamp(12px,1.4vw,18px); }
+    body[data-layout="full"] .team-name { font-size:clamp(17px,2.4vw,32px); }
+    body[data-layout="full"] .team-score { font-size:clamp(15px,2vw,26px); }
+    body[data-layout="full"] .match-state { font-size:clamp(12px,1.4vw,18px); }
+    body[data-layout="full"] .match-main { font-size:clamp(20px,3vw,42px); }
+    body[data-layout="full"] .match-detail { font-size:clamp(13px,1.6vw,20px); }
+    body[data-layout="full"] .lower-row { padding:14px 20px;font-size:clamp(12px,1.5vw,18px); }
+    body[data-layout="full"] .ball { min-width:34px;height:34px; }
+    @media(max-width:640px) {
+      .overlay { width:96vw;bottom:2vh; }
+      .scorebug { min-height:74px;grid-template-columns:1fr 1.05fr 1fr;border-radius:10px; }
+      .team { padding:7px;gap:5px; }.team.right { padding:7px; }
+      .team-badge { width:28px;height:28px;font-size:8px; }
+      .center { padding:6px 3px;gap:4px; }
+      .lower-row { padding:6px;gap:4px; }
+      .recent { gap:2px; }.ball { min-width:20px;height:20px;font-size:9px; }
+      body[data-layout="compact"] .overlay { min-width:0;width:86vw;right:2vw; }
+    }
+  </style>
+</head>
+<body data-layout="lower-third" data-theme="blue">
+  <div class="overlay" aria-live="polite">
+    <div class="scorebug">
+      <div class="team">
+        <div id="badge-a" class="team-badge">A</div>
+        <div><div id="team-a" class="team-name">BGPL TEAM A</div><div id="score-a" class="team-score">—</div></div>
+      </div>
+      <div class="center">
+        <div id="state" class="match-state">LIVE MATCH</div>
+        <div id="main" class="match-main">Scoreboard loading</div>
+        <div id="detail" class="match-detail">Waiting for live score</div>
+      </div>
+      <div class="team right">
+        <div><div id="team-b" class="team-name">BGPL TEAM B</div><div id="score-b" class="team-score">—</div></div>
+        <div id="badge-b" class="team-badge">B</div>
+      </div>
+    </div>
+    <div class="lower-row">
+      <div id="players" class="players">Players: waiting for match</div>
+      <div id="recent" class="recent"><span class="match-detail">OVER</span></div>
+      <div id="chase" class="match-detail"></div>
+    </div>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const layouts = ['lower-third','compact','full'];
+    const themes = ['blue','gold','green','purple'];
+    const layout = layouts.includes(params.get('layout')) ? params.get('layout') : 'lower-third';
+    const theme = themes.includes(params.get('theme')) ? params.get('theme') : 'blue';
+    document.body.dataset.layout = layout;
+    document.body.dataset.theme = theme;
+    let eventSource = null;
+    let fallbackPoll = null;
+    let currentRevision = -1;
+    function setText(id, value) { document.getElementById(id).textContent = value ?? ''; }
+    function initials(name) { return String(name || '?').split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase(); }
+    function scoreLine(inning) {
+      return inning ? `${inning.score.runs}/${inning.score.wickets} (${inning.score.overs})` : 'Yet to bat';
+    }
+    function render(match) {
+      currentRevision = Math.max(currentRevision, Number(match.revision) || 0);
+      setText('team-a', match.teamA); setText('team-b', match.teamB);
+      setText('badge-a', initials(match.teamA)); setText('badge-b', initials(match.teamB));
+      const first = match.innings?.[0], second = match.innings?.[1];
+      setText('score-a', scoreLine([first,second].find(inning => inning?.battingTeam === match.teamA)));
+      setText('score-b', scoreLine([first,second].find(inning => inning?.battingTeam === match.teamB)));
+      setText('state', match.status === 'Live' ? '● LIVE' : match.status.toUpperCase());
+      const current = match.currentInnings;
+      if (match.status === 'Completed') {
+        setText('main', match.result || 'MATCH COMPLETE');
+        setText('detail', `${match.venue} · ${match.oversPerInnings} overs`);
+      } else if (current) {
+        setText('main', `${current.battingTeam} ${current.score.runs}/${current.score.wickets}`);
+        setText('detail', `${current.score.overs} overs · RR ${current.score.runRate.toFixed(2)} · ${current.bowlingTeam}`);
+      } else {
+        setText('main', `${match.teamA} vs ${match.teamB}`);
+        setText('detail', `${match.venue} · ${match.oversPerInnings} overs`);
+      }
+      const striker = current?.striker?.name || '—';
+      const nonStriker = current?.nonStriker?.name || '—';
+      const bowler = current?.bowler?.name || '';
+      setText('players', current ? `${striker} ${current.striker ? `(${current.score.batters.find(player => player.id === current.striker.id)?.runs || 0}*)` : ''} · ${nonStriker} · ${bowler ? `vs ${bowler}` : ''}` : (match.tossWinner ? `Toss: ${match.tossWinner} elected to ${match.tossDecision}` : 'Players: match not started'));
+      const recent = document.getElementById('recent');
+      recent.innerHTML = '<span class="match-detail">OVER</span>';
+      (current?.score.currentOver || []).forEach(ball => {
+        const chip = document.createElement('span');
+        chip.className = `ball ${ball === 'W' ? 'wicket' : /Wd|Nb|B|Lb/.test(ball) ? 'extra' : ['4','6'].includes(ball) ? 'boundary' : ''}`;
+        chip.textContent = ball;
+        recent.append(chip);
+      });
+      setText('chase', match.chase ? `Target ${match.chase.target} · Need ${match.chase.runsNeeded}` : '');
+    }
+    async function connect() {
+      const response = await fetch('/api/public/matches', {cache:'no-store'});
+      if (!response.ok) throw new Error('Could not load match feed.');
+      const matches = (await response.json()).matches || [];
+      const wanted = params.get('match');
+      const selected = matches.find(match => match.id === wanted) || matches.find(match => match.status === 'Live') || matches.find(match => match.status === 'Scheduled') || matches[0];
+      if (!selected) { setText('main','No match scheduled'); setText('state','BGPL'); return; }
+      render(selected);
+      if (eventSource) eventSource.close();
+      eventSource = new EventSource(`/api/public/matches/${encodeURIComponent(selected.id)}/stream`);
+      eventSource.onmessage = event => {
+        try {
+          const update = JSON.parse(event.data);
+          if (Number(update.revision) >= currentRevision) render(update);
+        } catch (error) { console.error('Could not read score update:', error); }
+      };
+      eventSource.onerror = () => { setText('state','RECONNECTING'); };
+      window.clearInterval(fallbackPoll);
+      fallbackPoll = window.setInterval(async () => {
+        try {
+          const poll = await fetch(`/api/public/matches/${encodeURIComponent(selected.id)}/score`, {cache:'no-store'});
+          if (!poll.ok) return;
+          const update = await poll.json();
+          if (Number(update.revision) >= currentRevision) render(update);
+        } catch (error) { console.error('Score overlay refresh failed:', error); }
+      }, 4000);
+    }
+    connect().catch(error => { console.error(error); setText('main','Score feed unavailable'); });
+    window.addEventListener('beforeunload', () => { eventSource?.close(); window.clearInterval(fallbackPoll); });
+  </script>
+</body>
+</html>

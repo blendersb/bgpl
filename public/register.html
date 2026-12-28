@@ -251,11 +251,11 @@
     </main>
     <script>
 ////////// registration end script //////
-const countDownDate = new Date("Dec 18, 2026 23:59:59").getTime();
+let countDownDate = null;
 
     function checkDeadlineAndRedirect() {
         const now = Date.now();
-        if (now >= countDownDate) {
+        if (countDownDate && now >= countDownDate) {
             window.location.replace("/"); // Redirects to home page without keeping expired page in history
         }
     }
@@ -468,6 +468,8 @@ const countDownDate = new Date("Dec 18, 2026 23:59:59").getTime();
         .then(data => {
             if (data) {
                 tournamentConfig = data;
+                countDownDate = new Date(data.registrationDeadline).getTime();
+                checkDeadlineAndRedirect();
                 document.getElementById('display-upi-id').innerText = data.upiId || 'bgpl2027@upi';
                 if (data.qrCodeUrl) {
                     document.getElementById('qr-code-img').src = data.qrCodeUrl;

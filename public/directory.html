@@ -149,7 +149,7 @@
                 if (specificPlayer) {
                     allRegistrants = [specificPlayer];
                 } else {
-                    document.getElementById('directory-grid').innerHTML = `<div class="col-span-full py-16 text-center text-slate-400 bg-slate-900/40 rounded-2xl border border-slate-800">No participant found with ID: ${playerId}</div>`;
+                    document.getElementById('directory-grid').innerHTML = `<div class="col-span-full py-16 text-center text-slate-400 bg-slate-900/40 rounded-2xl border border-slate-800">No participant found with ID: ${esc(playerId)}</div>`;
                     return;
                 }
             }
@@ -166,7 +166,7 @@
                 if (specificTeam.length > 0) {
                     allRegistrants = specificTeam; // Do NOT wrap in brackets []
                 } else {
-                    document.getElementById('directory-grid').innerHTML = `<div class="col-span-full py-16 text-center text-slate-400 bg-slate-900/40 rounded-2xl border border-slate-800">No Franchise found with team: ${franchise}</div>`;
+                    document.getElementById('directory-grid').innerHTML = `<div class="col-span-full py-16 text-center text-slate-400 bg-slate-900/40 rounded-2xl border border-slate-800">No Franchise found with team: ${esc(franchise)}</div>`;
                     return;
                 }
             }else {
@@ -194,19 +194,19 @@
                         <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 bg-slate-900/60 shadow-2xl flex flex-row items-stretch p-3 gap-4 w-full max-w-md">
                         <!-- Left Side: Photo with Badge -->
                         <div class="w-36 sm:w-40 h-auto min-h-[160px] rounded-xl overflow-hidden relative flex-shrink-0 bg-slate-950">
-                            <img src="${owner.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'}" class="w-full h-full object-cover">
+                            <img src="${esc(owner.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80')}" class="w-full h-full object-cover">
                             <span class="absolute top-2 left-2 bg-amber-500 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider shadow">OWNER</span>
                         </div>
 
                         <!-- Right Side: Name, Details & Button -->
                         <div class="flex-1 flex flex-col justify-between min-w-0 py-1">
                             <div class="space-y-2.5">
-                                <h3 class="font-black text-white text-2xl tracking-tight truncate">${owner.fullName}</h3>
+                                <h3 class="font-black text-white text-2xl tracking-tight truncate">${esc(owner.fullName)}</h3>
                                 
                                 <div class="space-y-1.5 text-xs">
                                     <div class="flex justify-between items-center gap-2">
                                         <span class="text-slate-400 font-medium">Franchise Team:</span>
-                                        <span class="font-bold text-amber-400 tracking-wide">${owner.teamName && owner.teamName !== 'None' ? owner.teamName : 'Independent'}</span>
+                                        <span class="font-bold text-amber-400 tracking-wide">${esc(owner.teamName && owner.teamName !== 'None' ? owner.teamName : 'Independent')}</span>
                                     </div>
                                      <div class="flex justify-between items-center gap-2">
                                         <span class="text-slate-400 font-medium">Spent:</span>
@@ -218,14 +218,14 @@
                                     </div>
                                     <div class="flex justify-between items-center gap-2">
                                         <span class="text-slate-400 font-medium">Phone:</span> 
-                                        <span class="font-bold text-emerald-400">${owner.phone || 'N/A'}</span>
+                                        <span class="font-bold text-emerald-400">${esc(owner.phone || 'N/A')}</span>
                                     </div>
                                     
                                 </div>
                             </div>
 
                             <div class="pt-3">
-                                <button onclick='openOwnerModal(${JSON.stringify(owner)})' class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold py-2 px-3 rounded-xl transition text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-400/10">
+                                <button onclick="openOwnerModalById('${esc(owner._id)}')" class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold py-2 px-3 rounded-xl transition text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-400/10">
                                     <i class="fa-solid fa-user text-xs"></i>
                                     <span>Show Details</span>
                                     <i class="fa-solid fa-circle-info text-xs"></i>
@@ -362,13 +362,12 @@
 
                 <div class="flex items-center space-x-4 border-b border-slate-800 pb-4">
 
-                <img src="${logoUrl}" class="w-16 h-16 rounded-full bg-slate-900 border-2 border-amber-500/40 p-1 object-cover">
+                <img src="${esc(logoUrl)}" class="w-16 h-16 rounded-full bg-slate-900 border-2 border-amber-500/40 p-1 object-cover">
 
                 <div class="flex-1">
 
-                <h3 class="text-xl font-black text-white">${teamName}</h3>
-
-                <p class="text-xs text-amber-400 font-semibold mt-0.5"><i class="fa-solid fa-user-tie mr-1"></i> Owner: ${teamOwner.fullName}</p>
+                <h3 class="text-xl font-black text-white">${esc(teamName)}</h3>
+                <p class="text-xs text-amber-400 font-semibold mt-0.5"><i class="fa-solid fa-user-tie mr-1"></i> Owner: ${esc(teamOwner.fullName)}</p>
 
                 </div>
 
@@ -415,19 +414,19 @@
                     <div class="glass-card rounded-2xl overflow-hidden border border-slate-800 bg-slate-900/60 shadow-2xl flex flex-row items-stretch p-3 gap-4 w-full max-w-md">
     <!-- Left Side: Photo with Badge -->
     <div class="w-36 sm:w-40 h-auto min-h-[160px] rounded-xl overflow-hidden relative flex-shrink-0 bg-slate-950">
-        <img src="${player.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'}" class="w-full h-full object-cover">
+        <img src="${esc(player.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80')}" class="w-full h-full object-cover">
         <span class="absolute top-2 left-2 bg-amber-500 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider shadow">PLAYER</span>
     </div>
 
     <!-- Right Side: Name, Details & Button -->
     <div class="flex-1 flex flex-col justify-between min-w-0 py-1">
         <div class="space-y-2.5">
-            <h3 class="font-black text-white text-2xl tracking-tight truncate">${player.fullName}</h3>
+            <h3 class="font-black text-white text-2xl tracking-tight truncate">${esc(player.fullName)}</h3>
             
             <div class="space-y-1.5 text-xs">
                 <div class="flex justify-between items-center gap-2">
                     <span class="text-slate-400 font-medium">Player ID:</span> 
-                    <span class="font-bold text-amber-400 tracking-wide">${player.playerId || 'N/A'}</span>
+                    <span class="font-bold text-amber-400 tracking-wide">${esc(player.playerId || 'N/A')}</span>
                 </div>
                 <div class="flex justify-between items-center gap-2">
                     <span class="text-slate-400 font-medium">Payment Status:</span> 
@@ -435,17 +434,17 @@
                 </div>
                 <div class="flex justify-between items-center gap-2">
                     <span class="text-slate-400 font-medium">Auction Status:</span> 
-                    <span class="font-bold text-emerald-400">${player.auctionStatus || 'Unsold'}</span>
+                    <span class="font-bold text-emerald-400">${esc(player.auctionStatus || 'Unsold')}</span>
                 </div>
                 <div class="flex justify-between items-center gap-2">
                     <span class="text-slate-400 font-medium">Assigned Team:</span> 
-                    <span class="font-bold text-white truncate max-w-[130px]">${player.assignedTeam || 'Unassigned'}</span>
+                    <span class="font-bold text-white truncate max-w-[130px]">${esc(player.assignedTeam || 'Unassigned')}</span>
                 </div>
             </div>
         </div>
 
         <div class="pt-3">
-            <button onclick='openPlayerModal(${JSON.stringify(player)})' class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold py-2 px-3 rounded-xl transition text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-400/10">
+            <button onclick="openPlayerModalById('${esc(player._id)}')" class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold py-2 px-3 rounded-xl transition text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-400/10">
                 <i class="fa-solid fa-user text-xs"></i>
                 <span>Show Details</span>
                 <i class="fa-solid fa-circle-info text-xs"></i>
@@ -458,30 +457,32 @@
         }
 
 
-function openPlayerModal(player) {
+function openPlayerModalById(id) {
+            const player = allRegistrants.find(item => item._id === id);
+            if (!player) return;
             const modalContent = document.getElementById('modal-content');
             modalContent.innerHTML = `
                 <div class="flex items-center space-x-4 border-b border-slate-800 pb-4">
-                    <img src="${player.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}" class="w-16 h-16 rounded-xl object-cover border border-amber-500/40">
+                    <img src="${esc(player.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80')}" class="w-16 h-16 rounded-xl object-cover border border-amber-500/40">
                     <div>
-                        <h3 class="text-lg font-black text-white">${player.fullName}</h3>
-                        <p class="text-xs text-amber-400 font-bold">${player.playerId || 'N/A'} </p>
+                        <h3 class="text-lg font-black text-white">${esc(player.fullName)}</h3>
+                        <p class="text-xs text-amber-400 font-bold">${esc(player.playerId || 'N/A')} </p>
                     </div>
                 </div>
                 <div class="space-y-2 text-xs text-slate-300">
-                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Phone:</span> <span class="font-bold text-white">${player.phone || 'N/A'}</span></div>
-                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Address:</span> <span class="font-bold text-white">${player.address || 'N/A'}</span></div>
-                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Email:</span> <span class="font-bold text-white">${player.email || 'N/A'}</span></div>
+                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Phone:</span> <span class="font-bold text-white">${esc(player.phone || 'N/A')}</span></div>
+                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Address:</span> <span class="font-bold text-white">${esc(player.address || 'N/A')}</span></div>
+                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Email:</span> <span class="font-bold text-white">${esc(player.email || 'N/A')}</span></div>
                     <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Age:</span> <span class="font-bold text-white">${player.age || 'N/A'}</span></div>
-                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Category:</span> <span class="font-bold text-white">${player.category || 'N/A'}</span></div>
-                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Batting / Bowling Style:</span> <span class="font-bold text-white">${player.style || 'N/A'}</span></div>
-                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Jersey Size:</span> <span class="font-bold text-white">${player.jerseySize || 'N/A'}</span></div>
-                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Team:</span> <span class="font-bold text-white">${player.assignedTeam || 'N/A'}</span></div>
-                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Designation:</span> <span class="font-bold text-white">${player.teamDesignation || 'N/A'}</span></div>
-                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Auction Status:</span> <span class="font-bold text-emerald-400">${player.auctionStatus || 'Unsold'} (₹${player.soldPrice || 300})</span></div>
+                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Category:</span> <span class="font-bold text-white">${esc(player.category || 'N/A')}</span></div>
+                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Batting / Bowling Style:</span> <span class="font-bold text-white">${esc(player.style || 'N/A')}</span></div>
+                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Jersey Size:</span> <span class="font-bold text-white">${esc(player.jerseySize || 'N/A')}</span></div>
+                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Team:</span> <span class="font-bold text-white">${esc(player.assignedTeam || 'N/A')}</span></div>
+                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Designation:</span> <span class="font-bold text-white">${esc(player.teamDesignation || 'N/A')}</span></div>
+                    <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Auction Status:</span> <span class="font-bold text-emerald-400">${esc(player.auctionStatus || 'Unsold')} (₹${Number(player.soldPrice || 300)})</span></div>
                     <div class="bg-slate-950/40 p-2.5 rounded-lg space-y-1">
                         <span class="text-slate-500 block">Bio / Description:</span>
-                        <p class="text-slate-300 italic">${player.description || 'No description provided.'}</p>
+                        <p class="text-slate-300 italic">${esc(player.description || 'No description provided.')}</p>
                     </div>
                 </div>
             `;
@@ -492,21 +493,23 @@ function openPlayerModal(player) {
             document.getElementById('details-modal').classList.remove('hidden');
     }
 
-function openOwnerModal(owner) {
+function openOwnerModalById(id) {
+    const owner = allRegistrants.find(item => item._id === id);
+    if (!owner) return;
     const modalContent = document.getElementById('modal-content');
     modalContent.innerHTML = `
         <div class="flex items-center space-x-4 border-b border-slate-800 pb-4">
-            <img src="${owner.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}" class="w-16 h-16 rounded-xl object-cover border border-indigo-500/40">
+            <img src="${esc(owner.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80')}" class="w-16 h-16 rounded-xl object-cover border border-indigo-500/40">
             <div>
-                <h3 class="text-lg font-black text-white">${owner.fullName}</h3>
+                <h3 class="text-lg font-black text-white">${esc(owner.fullName)}</h3>
                 <p class="text-xs text-indigo-400 font-bold">Team Owner</p>
             </div>
         </div>
         <div class="space-y-2 text-xs text-slate-300">
-            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Franchise Team:</span> <span class="font-bold text-amber-400">${owner.teamName || 'Independent'}</span></div>
-            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Phone:</span> <span class="font-bold text-white">${owner.phone || 'N/A'}</span></div>
-            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Email:</span> <span class="font-bold text-white">${owner.email || 'N/A'}</span></div>
-            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Address:</span> <span class="font-bold text-white">${owner.address || 'N/A'}</span></div>
+            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Franchise Team:</span> <span class="font-bold text-amber-400">${esc(owner.teamName || 'Independent')}</span></div>
+            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Phone:</span> <span class="font-bold text-white">${esc(owner.phone || 'N/A')}</span></div>
+            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Email:</span> <span class="font-bold text-white">${esc(owner.email || 'N/A')}</span></div>
+            <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg"><span class="text-slate-500">Address:</span> <span class="font-bold text-white">${esc(owner.address || 'N/A')}</span></div>
         </div>
     `;
     document.getElementById('details-modal').classList.remove('hidden');
@@ -518,10 +521,10 @@ function openTeamModal(data) {
     modalContent.innerHTML = `
         <!-- Modal Franchise Header -->
         <div class="flex items-center space-x-4 border-b border-slate-800 pb-4">
-            <img src="${data.logoUrl}" class="w-16 h-16 rounded-full bg-slate-900 border-2 border-amber-500/40 p-1 object-cover">
+            <img src="${esc(data.logoUrl)}" class="w-16 h-16 rounded-full bg-slate-900 border-2 border-amber-500/40 p-1 object-cover">
             <div>
-                <h3 class="text-xl font-black text-white">${data.teamName}</h3>
-                <p class="text-xs text-amber-400 font-semibold mt-0.5"><i class="fa-solid fa-user-tie mr-1"></i> Owner: ${data.owner.fullName} (${data.owner.phone || 'N/A'})</p>
+                <h3 class="text-xl font-black text-white">${esc(data.teamName)}</h3>
+                <p class="text-xs text-amber-400 font-semibold mt-0.5"><i class="fa-solid fa-user-tie mr-1"></i> Owner: ${esc(data.owner.fullName)} (${esc(data.owner.phone || 'N/A')})</p>
             </div>
         </div>
 
@@ -529,10 +532,10 @@ function openTeamModal(data) {
         <div class="bg-slate-950/50 p-4 rounded-xl border border-slate-800 space-y-2">
             <h4 class="text-xs font-extrabold text-slate-400 uppercase tracking-wider">Owner Profile Info</h4>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
-                <div><span class="text-slate-500">Email:</span> <span class="text-white font-medium">${data.owner.email || 'N/A'}</span></div>
-                <div><span class="text-slate-500">Contact:</span> <span class="text-white font-medium">${data.owner.phone || 'N/A'}</span></div>
-                <div><span class="text-slate-500">Address:</span> <span class="text-white font-medium">${data.owner.address || 'N/A'}</span></div>
-                <div><span class="text-slate-500">Bio / Description:</span> <span class="text-white font-medium">${data.owner.description || 'N/A'}</span></div>
+                <div><span class="text-slate-500">Email:</span> <span class="text-white font-medium">${esc(data.owner.email || 'N/A')}</span></div>
+                <div><span class="text-slate-500">Contact:</span> <span class="text-white font-medium">${esc(data.owner.phone || 'N/A')}</span></div>
+                <div><span class="text-slate-500">Address:</span> <span class="text-white font-medium">${esc(data.owner.address || 'N/A')}</span></div>
+                <div><span class="text-slate-500">Bio / Description:</span> <span class="text-white font-medium">${esc(data.owner.description || 'N/A')}</span></div>
             </div>
         </div>
 
@@ -553,18 +556,18 @@ function openTeamModal(data) {
                         ${data.squad.length > 0 ? data.squad.map(player => `
                             <tr class="hover:bg-slate-900/40 transition">
                                 <td class="p-3 font-bold text-white flex items-center space-x-2.5">
-                                    <img src="${player.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80'}" class="w-7 h-7 rounded-full object-cover">
+                                    <img src="${esc(player.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80')}" class="w-7 h-7 rounded-full object-cover">
                                     <div>
-                                        <span>${player.fullName}</span>
-                                        <span class="block text-[10px] text-slate-500 font-normal">${player.playerId || ''}</span>
+                                        <span>${esc(player.fullName)}</span>
+                                        <span class="block text-[10px] text-slate-500 font-normal">${esc(player.playerId || '')}</span>
                                     </div>
                                 </td>
                                 <td class="p-3">
                                     <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30">
-                                        ${player.teamDesignation}
+                                        ${esc(player.teamDesignation || '')}
                                     </span>
                                 </td>
-                                <td class="p-3 text-slate-400">${player.category || 'N/A'}</td>
+                                <td class="p-3 text-slate-400">${esc(player.category || 'N/A')}</td>
                                 <td class="p-3 text-right font-black text-emerald-400">₹${player.soldPrice || 300}</td>
                             </tr>
                         `).join('') : `<tr><td colspan="4" class="p-4 text-center text-slate-500">No players assigned to this team yet.</td></tr>`}

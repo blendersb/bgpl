@@ -148,6 +148,11 @@
                         <tbody id="registrants-table" class="divide-y divide-slate-700"></tbody>
                     </table>
                 </div>
+                <div class="flex items-center justify-between px-4 py-3 text-xs text-slate-400">
+                    <button type="button" onclick="changeRegistrantsPage(-1)" class="rounded-lg bg-slate-700 px-3 py-2 font-bold text-white disabled:opacity-40">Previous</button>
+                    <span id="registrants-pagination">Page 1 of 1</span>
+                    <button type="button" onclick="changeRegistrantsPage(1)" class="rounded-lg bg-slate-700 px-3 py-2 font-bold text-white disabled:opacity-40">Next</button>
+                </div>
             </div>
         </div>
 
@@ -677,6 +682,10 @@
     if (!token) window.location.href = '/admin';
 
     let allRegistrants = [];
+    let auctionTeamOwners = [];
+    let registrantsPage = 1;
+    let registrantsPages = 1;
+    let registrantsTotal = 0;
 
     function logout() {
         localStorage.removeItem('BGPL_JWT');
@@ -752,11 +761,30 @@
             }
 
             // Registrants & Auction List
-            const resReg = await fetch('/api/admin/registrants', { headers: { 'Authorization': `Bearer ${token}` } });
+            const resReg = await fetch(`/api/admin/registrants?page=${registrantsPage}&limit=100`, { headers: { 'Authorization': `Bearer ${token}` } });
             if (resReg.ok) {
-                allRegistrants = await resReg.json();
+                const pageData = await resReg.json();
+                allRegistrants = pageData.registrants || [];
+                registrantsPage = pageData.page || 1;
+                registrantsPages = Math.max(1, pageData.pages || 1);
+                registrantsTotal = pageData.total || 0;
+                document.getElementById('registrants-pagination').textContent = `Page ${registrantsPage} of ${registrantsPages} (${registrantsTotal} total)`;
+                document.querySelector('#registrants-pagination').previousElementSibling.disabled = registrantsPage <= 1;
+                document.querySelector('#registrants-pagination').nextElementSibling.disabled = registrantsPage >= registrantsPages;
                 renderRegistrantsTable();
                 renderAuctionTable();
+            }
+
+            const resTeams = await fetch('/api/admin/auction-teams', {
+                headers: { 'Authorization': `Bearer ${token}` },
+                cache: 'no-store'
+            });
+            if (resTeams.ok) {
+                const teamData = await resTeams.json();
+                auctionTeamOwners = Array.isArray(teamData.owners) ? teamData.owners : [];
+                renderAuctionTable();
+            } else {
+                console.error('Could not load auction teams:', resTeams.status);
             }
 
             //Notices
@@ -776,6 +804,12 @@
         } catch (err) {
             console.error("Failed to load admin data:", err);
         }
+    }
+    function changeRegistrantsPage(delta) {
+        const nextPage = registrantsPage + delta;
+        if (nextPage < 1 || nextPage > registrantsPages) return;
+        registrantsPage = nextPage;
+        loadAdminData();
     }
 //////// updated on 22/11/26 //////
     let latestFilteredRegistrants = [];
@@ -899,7 +933,7 @@
 
         const countBadge = document.getElementById('registrants-count');
         if (countBadge) {
-            countBadge.textContent = `${filtered.length} of ${(allRegistrants || []).length} shown`;
+            countBadge.textContent = `${filtered.length} shown • page ${registrantsPage} of ${registrantsPages}`;
         }
 
         document.getElementById('registrants-table').innerHTML = filtered.map(r => `
@@ -1092,8 +1126,8 @@ function escapeAuctionHtml(val) {
 }
 
 function getAllTeamNames() {
-    const owners = (allRegistrants || []).filter(
-        p => p.status === 'Approved' && (p.role === 'Team Owner' || p.role === 'Both')
+    const owners = (auctionTeamOwners || []).filter(
+        p => p.role === 'Team Owner' || p.role === 'Both'
     );
 
     return [...new Set([
@@ -1439,7 +1473,8 @@ function exportAuctionCSV() {
             document.getElementById('current-photo-status').innerText = `⚠ No member photo uploaded yet.`;
         }
         if (r.aadharPhotoUrl) {
-            document.getElementById('current-aadhar-photo-status').innerHTML = `✓ Aadhar uploaded. <a href="${r.aadharPhotoUrl}" target="_blank" class="text-amber-400 underline ml-1">View Current Aadhar</a>`;
+            document.getElementById('current-aadhar-photo-status').innerHTML = `✓ Aadhar uploaded. <a href="#" data-private-upload="${encodeURIComponent(r.aadharPhotoUrl.split('/').pop())}" target="_blank" rel="noopener" class="text-amber-400 underline ml-1">View Current Aadhar</a>`;
+            loadAdminPrivateUploads(document.getElementById('current-aadhar-photo-status'));
         } else {
             document.getElementById('current-aadhar-photo-status').innerText = `⚠ No Aadhar uploaded yet.`;
         }
@@ -1453,13 +1488,15 @@ function exportAuctionCSV() {
 
         // Payment Status Preview
         if (r.paymentVerified && r.paymentScreenshotUrl) {
-            document.getElementById('current-payment-status').innerHTML = `<span class="text-emerald-400 font-bold">✓ Payment screenshot uploaded. <a href="${r.paymentScreenshotUrl}" target="_blank" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ✓ Payment Verified by Admin</span>`;
+            document.getElementById('current-payment-status').innerHTML = `<span class="text-emerald-400 font-bold">✓ Payment screenshot uploaded. <a href="#" data-private-upload="${encodeURIComponent(r.paymentScreenshotUrl.split('/').pop())}" target="_blank" rel="noopener" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ✓ Payment Verified by Admin</span>`;
+            loadAdminPrivateUploads(document.getElementById('current-payment-status'));
             //document.getElementById('reg-qr').classList.add('hidden');
         } else if (r.paymentVerified && !r.paymentScreenshotUrl) {
             document.getElementById('current-payment-status').innerHTML = `✓ Payment Verified by Admin <br> ⚠ No payment screenshot uploaded yet`;
             //document.getElementById('reg-qr').classList.remove('hidden');
         } else if (!r.paymentVerified && r.paymentScreenshotUrl) {
-            document.getElementById('current-payment-status').innerHTML = `✓ Payment screenshot uploaded. <a href="${r.paymentScreenshotUrl}" target="_blank" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ⚠ Payment Not Verified by Admin `;
+            document.getElementById('current-payment-status').innerHTML = `✓ Payment screenshot uploaded. <a href="#" data-private-upload="${encodeURIComponent(r.paymentScreenshotUrl.split('/').pop())}" target="_blank" rel="noopener" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ⚠ Payment Not Verified by Admin `;
+            loadAdminPrivateUploads(document.getElementById('current-payment-status'));
             //document.getElementById('reg-qr').classList.remove('hidden');
         }  else {
             document.getElementById('current-payment-status').innerText = `⚠ No payment screenshot uploaded yet.`;
@@ -1645,12 +1682,17 @@ function exportAuctionCSV() {
     }
 
     async function handleEditAction(id, action) {
-        await fetch(`/api/admin/registrants/${id}/handle-edits`, {
+        const res = await fetch(`/api/admin/registrants/${id}/handle-edits`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
             body: JSON.stringify({ action })
         });
-        showAlert(`Profile edit request ${action}d successfully!`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            showAlert(data.error || 'Could not process the profile edit.', true);
+            return;
+        }
+        showAlert(data.message || `Profile edit request ${action}d successfully!`);
         loadAdminData();
     }
 
@@ -2167,7 +2209,7 @@ function openPlayerModal(id) {
         </div>
         <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
                 <span class="text-slate-500">Aadhar Photo:</span> 
-                <span class="font-bold text-white">${player.aadharPhotoUrl?`<a href="${player.aadharPhotoUrl || '#'}" target="_blank" class="text-amber-400 underline ml-1">View Aadhar</a>`:'N/A'}</span>
+                <span class="font-bold text-white">${player.aadharPhotoUrl?`<a href="#" data-private-upload="${encodeURIComponent(player.aadharPhotoUrl.split('/').pop())}" target="_blank" rel="noopener" class="text-amber-400 underline ml-1">View Aadhar</a>`:'N/A'}</span>
         </div>
 
         <!-- Show only for Players or Both -->
@@ -2218,7 +2260,7 @@ function openPlayerModal(id) {
         </div>
         <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
                 <span class="text-slate-500">Payment Proof:</span> 
-                <span class="font-bold text-white">${player.paymentScreenshotUrl?`<a href="${player.paymentScreenshotUrl || '#'}" target="_blank" class="text-amber-400 underline ml-1">View Payment Proof</a>`:'N/A'}</span>
+                <span class="font-bold text-white">${player.paymentScreenshotUrl?`<a href="#" data-private-upload="${encodeURIComponent(player.paymentScreenshotUrl.split('/').pop())}" target="_blank" rel="noopener" class="text-amber-400 underline ml-1">View Payment Proof</a>`:'N/A'}</span>
             </div>
         <div class="bg-slate-950/40 p-2.5 rounded-lg space-y-1">
             <span class="text-slate-500 block">About / Bio:</span>
@@ -2228,6 +2270,7 @@ function openPlayerModal(id) {
 `;
 
     document.getElementById('details-modal').classList.remove('hidden');
+    loadAdminPrivateUploads(modalContent);
 }
     // Function 2: Display Payment Screenshot Only
 function showPaymentProof(id) {
@@ -2243,10 +2286,10 @@ function showPaymentProof(id) {
                 <p class="text-xs text-slate-400">Registrant: ${player.fullName} (${player.phone})</p>
             </div>
             <div class="flex justify-center bg-slate-950 p-2 rounded-xl border border-slate-800 max-h-[60vh] overflow-hidden">
-                <img src="${player.paymentScreenshotUrl}" class="max-h-[55vh] w-auto object-contain rounded-lg">
+                <img data-private-upload="${encodeURIComponent(player.paymentScreenshotUrl.split('/').pop())}" class="max-h-[55vh] w-auto object-contain rounded-lg">
             </div>
             <div class="text-right">
-                <a href="${player.paymentScreenshotUrl}" target="_blank" class="inline-block bg-indigo-500/20 text-indigo-400 text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-500/30 transition">
+                <a href="#" data-private-upload="${encodeURIComponent(player.paymentScreenshotUrl.split('/').pop())}" target="_blank" rel="noopener" class="inline-block bg-indigo-500/20 text-indigo-400 text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-500/30 transition">
                     Open Full Image <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i>
                 </a>
             </div>
@@ -2261,6 +2304,7 @@ function showPaymentProof(id) {
     }
 
     document.getElementById('details-modal').classList.remove('hidden');
+    loadAdminPrivateUploads(modalContent);
 }
 function closeDetailsModal() {
     document.getElementById('details-modal').classList.add('hidden');
@@ -2332,6 +2376,7 @@ async function compressImage(file, maxSizeKB = 150, maxWidth = 800, quality = 0.
     // Initialize Admin Dashboard Data
     loadAdminData();
 </script>
+<script src="./static/js/common.js"></script>
 
 </body>
 </html>

@@ -379,6 +379,10 @@ const countDownDate = new Date("Dec 18, 2026 23:59:59").getTime();
 
                 if (res.ok) {
                     const user = data.registrant;
+                    const privateProfileFileUrl = (filePath) => {
+                        const filename = String(filePath || '').split('/').pop();
+                        return `/api/profile/private-uploads/${encodeURIComponent(user._id)}/${encodeURIComponent(filename)}?token=${encodeURIComponent(data.privateUploadToken || '')}`;
+                    };
                     document.getElementById('edit-id').value = user._id;
                     document.getElementById('edit-name').value = user.fullName || '';
                     document.getElementById('edit-role').value = user.role || 'Player';
@@ -402,7 +406,7 @@ const countDownDate = new Date("Dec 18, 2026 23:59:59").getTime();
                         document.getElementById('current-photo-status').innerText = `⚠ No member photo uploaded yet.`;
                     }
                     if (user.aadharPhotoUrl) {
-                        document.getElementById('current-aadhar-photo-status').innerHTML = `✓ Aadhar uploaded. <a href="${user.aadharPhotoUrl}" target="_blank" class="text-amber-400 underline ml-1">View Current Aadhar</a>`;
+                        document.getElementById('current-aadhar-photo-status').innerHTML = `✓ Aadhar uploaded. <a href="${privateProfileFileUrl(user.aadharPhotoUrl)}" target="_blank" rel="noopener noreferrer" class="text-amber-400 underline ml-1">View Current Aadhar</a>`;
                     } else {
                         document.getElementById('current-aadhar-photo-status').innerText = `⚠ No Aadhar uploaded yet.`;
                     }
@@ -416,13 +420,13 @@ const countDownDate = new Date("Dec 18, 2026 23:59:59").getTime();
 
                     // Payment Status Preview
                     if (user.paymentVerified && user.paymentScreenshotUrl) {
-                        document.getElementById('current-payment-status').innerHTML = `<span class="text-emerald-400 font-bold">✓ Payment screenshot uploaded. <a href="${user.paymentScreenshotUrl}" target="_blank" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ✓ Payment Verified by Admin</span>`;
+                        document.getElementById('current-payment-status').innerHTML = `<span class="text-emerald-400 font-bold">✓ Payment screenshot uploaded. <a href="${privateProfileFileUrl(user.paymentScreenshotUrl)}" target="_blank" rel="noopener noreferrer" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ✓ Payment Verified by Admin</span>`;
                         document.getElementById('reg-qr').classList.add('hidden');
                     } else if (user.paymentVerified && !user.paymentScreenshotUrl) {
                         document.getElementById('current-payment-status').innerHTML = `✓ Payment Verified by Admin <br> ⚠ No payment screenshot uploaded yet`;
                         document.getElementById('reg-qr').classList.remove('hidden');
                     } else if (!user.paymentVerified && user.paymentScreenshotUrl) {
-                        document.getElementById('current-payment-status').innerHTML = `✓ Payment screenshot uploaded. <a href="${user.paymentScreenshotUrl}" target="_blank" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ⚠ Payment Not Verified by Admin `;
+                        document.getElementById('current-payment-status').innerHTML = `✓ Payment screenshot uploaded. <a href="${privateProfileFileUrl(user.paymentScreenshotUrl)}" target="_blank" rel="noopener noreferrer" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ⚠ Payment Not Verified by Admin `;
                         document.getElementById('reg-qr').classList.remove('hidden');
                     }  else {
                         document.getElementById('current-payment-status').innerText = `⚠ No payment screenshot uploaded yet.`;

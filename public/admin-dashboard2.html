@@ -45,6 +45,7 @@
         <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-3 text-sm font-bold">
             <button onclick="switchTab('tab-registrants')" id="btn-tab-registrants" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 transition">Registrants & Approvals</button>
             <button onclick="switchTab('tab-auction')" id="btn-tab-auction" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Auction Control</button>
+            <a href="/admin/scorer" class="px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition"><i class="fa-solid fa-stopwatch mr-1.5"></i>Live Match Scorer</a>
             <button onclick="switchTab('tab-payment-settings')" id="btn-tab-payment-settings" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Payment & Prize Settings</button>
             <button onclick="switchTab('tab-notices')" id="btn-tab-notices" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Notices</button>
             <button onclick="switchTab('tab-committee')" id="btn-tab-committee" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Committee & Matches</button>
@@ -147,6 +148,11 @@
                         </thead>
                         <tbody id="registrants-table" class="divide-y divide-slate-700"></tbody>
                     </table>
+                </div>
+                <div class="flex items-center justify-between px-4 py-3 text-xs text-slate-400">
+                    <button type="button" onclick="changeRegistrantsPage(-1)" class="rounded-lg bg-slate-700 px-3 py-2 font-bold text-white disabled:opacity-40">Previous</button>
+                    <span id="registrants-pagination">Page 1 of 1</span>
+                    <button type="button" onclick="changeRegistrantsPage(1)" class="rounded-lg bg-slate-700 px-3 py-2 font-bold text-white disabled:opacity-40">Next</button>
                 </div>
             </div>
         </div>
@@ -472,6 +478,9 @@
                     </select>
                 </div>
                 <input type="text" id="match-venue" placeholder="Venue Ground Name" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                <label class="block text-xs text-slate-400">Overs per innings
+                    <input type="number" id="match-overs" min="1" max="50" value="20" required class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                </label>
                 <input type="datetime-local" id="match-date" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
                 <button type="submit" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition">Schedule Match</button>
             </form>
@@ -858,6 +867,12 @@
     if (!token) window.location.href = '/admin';
 
     let allRegistrants = [];
+    let auctionTeamOwners = [];
+    let auctionSquadCounts = {};
+    let auctionTeamsLoadFailed = false;
+    let registrantsPage = 1;
+    let registrantsPages = 1;
+    let registrantsTotal = 0;
 
     function logout() {
         localStorage.removeItem('BGPL_JWT');
@@ -933,11 +948,33 @@
             }
 
             // Registrants & Auction List
-            const resReg = await fetch('/api/admin/registrants', { headers: { 'Authorization': `Bearer ${token}` } });
+            const resReg = await fetch(`/api/admin/registrants?page=${registrantsPage}&limit=100`, { headers: { 'Authorization': `Bearer ${token}` } });
             if (resReg.ok) {
-                allRegistrants = await resReg.json();
+                const pageData = await resReg.json();
+                allRegistrants = pageData.registrants || [];
+                registrantsPage = pageData.page || 1;
+                registrantsPages = Math.max(1, pageData.pages || 1);
+                registrantsTotal = pageData.total || 0;
+                document.getElementById('registrants-pagination').textContent = `Page ${registrantsPage} of ${registrantsPages} (${registrantsTotal} total)`;
+                document.querySelector('#registrants-pagination').previousElementSibling.disabled = registrantsPage <= 1;
+                document.querySelector('#registrants-pagination').nextElementSibling.disabled = registrantsPage >= registrantsPages;
                 renderRegistrantsTable();
                 renderAuctionTable();
+            }
+
+            const resTeams = await fetch('/api/admin/auction-teams', {
+                headers: { 'Authorization': `Bearer ${token}` },
+                cache: 'no-store'
+            });
+            if (resTeams.ok) {
+                const teamData = await resTeams.json();
+                auctionTeamOwners = Array.isArray(teamData.owners) ? teamData.owners : [];
+                auctionSquadCounts = teamData.squadCounts || {};
+                auctionTeamsLoadFailed = false;
+                renderAuctionTable();
+            } else {
+                auctionTeamsLoadFailed = true;
+                console.error('Could not load auction teams:', resTeams.status);
             }
 
             //Notices
@@ -957,6 +994,12 @@
         } catch (err) {
             console.error("Failed to load admin data:", err);
         }
+    }
+    function changeRegistrantsPage(delta) {
+        const nextPage = registrantsPage + delta;
+        if (nextPage < 1 || nextPage > registrantsPages) return;
+        registrantsPage = nextPage;
+        loadAdminData();
     }
 //////// updated on 22/11/26 //////
     let latestFilteredRegistrants = [];
@@ -1080,7 +1123,7 @@
 
         const countBadge = document.getElementById('registrants-count');
         if (countBadge) {
-            countBadge.textContent = `${filtered.length} of ${(allRegistrants || []).length} shown`;
+            countBadge.textContent = `${filtered.length} shown • page ${registrantsPage} of ${registrantsPages}`;
         }
 
         document.getElementById('registrants-table').innerHTML = filtered.map(r => `
@@ -1273,8 +1316,8 @@ function escapeAuctionHtml(val) {
 }
 
 function getAllTeamNames() {
-    const owners = (allRegistrants || []).filter(
-        p => p.status === 'Approved' && (p.role === 'Team Owner' || p.role === 'Both')
+    const owners = (auctionTeamOwners || []).filter(
+        p => p.role === 'Team Owner' || p.role === 'Both'
     );
 
     return [...new Set([
@@ -1460,7 +1503,7 @@ function renderAuctionTable() {
 }
 
 function getFranchiseTeamsWithOwners() {
-    const owners = (allRegistrants || []).filter(
+    const owners = (auctionTeamOwners || []).filter(
         r => (r.role === 'Team Owner' || r.role === 'Both') && (r.teamName || '').trim() && r.teamName !== 'None'
     );
 
@@ -1469,16 +1512,12 @@ function getFranchiseTeamsWithOwners() {
         const cleanTeam = owner.teamName.trim();
         const key = cleanTeam.toLowerCase();
         if (!map.has(key)) {
-            const squadCount = (allRegistrants || []).filter(
-                p => p.auctionStatus === 'Sold' && (p.assignedTeam || '').trim().toLowerCase() === key
-            ).length;
-
             map.set(key, {
                 teamName: cleanTeam,
                 ownerName: owner.fullName || 'Owner',
                 logoUrl: owner.teamLogoUrl || DEFAULT_TEAM_IMG,
                 walletBalance: Number(owner.walletBalance ?? 0),
-                squadCount
+                squadCount: Number(auctionSquadCounts[key] || 0)
             });
         }
     });
@@ -1670,7 +1709,9 @@ function renderAuctionModalUI(statusOverride) {
     const grid = document.getElementById('modal-teams-grid');
 
     if (!franchises.length) {
-        grid.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-4">No approved Team Owners found.</div>`;
+        grid.innerHTML = auctionTeamsLoadFailed
+            ? `<div class="col-span-full text-center text-xs text-rose-300 py-4">Could not load team owners. Refresh the admin panel and try again.</div>`
+            : `<div class="col-span-full text-center text-xs text-slate-400 py-4">No team owners with team names were found.</div>`;
         return;
     }
 
@@ -2027,7 +2068,8 @@ function exportAuctionCSV() {
             document.getElementById('current-photo-status').innerText = `⚠ No member photo uploaded yet.`;
         }
         if (r.aadharPhotoUrl) {
-            document.getElementById('current-aadhar-photo-status').innerHTML = `✓ Aadhar uploaded. <a href="${r.aadharPhotoUrl}" target="_blank" class="text-amber-400 underline ml-1">View Current Aadhar</a>`;
+            document.getElementById('current-aadhar-photo-status').innerHTML = `✓ Aadhar uploaded. <a href="#" data-private-upload="${encodeURIComponent(r.aadharPhotoUrl.split('/').pop())}" target="_blank" rel="noopener" class="text-amber-400 underline ml-1">View Current Aadhar</a>`;
+            loadAdminPrivateUploads(document.getElementById('current-aadhar-photo-status'));
         } else {
             document.getElementById('current-aadhar-photo-status').innerText = `⚠ No Aadhar uploaded yet.`;
         }
@@ -2041,13 +2083,15 @@ function exportAuctionCSV() {
 
         // Payment Status Preview
         if (r.paymentVerified && r.paymentScreenshotUrl) {
-            document.getElementById('current-payment-status').innerHTML = `<span class="text-emerald-400 font-bold">✓ Payment screenshot uploaded. <a href="${r.paymentScreenshotUrl}" target="_blank" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ✓ Payment Verified by Admin</span>`;
+            document.getElementById('current-payment-status').innerHTML = `<span class="text-emerald-400 font-bold">✓ Payment screenshot uploaded. <a href="#" data-private-upload="${encodeURIComponent(r.paymentScreenshotUrl.split('/').pop())}" target="_blank" rel="noopener" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ✓ Payment Verified by Admin</span>`;
+            loadAdminPrivateUploads(document.getElementById('current-payment-status'));
             //document.getElementById('reg-qr').classList.add('hidden');
         } else if (r.paymentVerified && !r.paymentScreenshotUrl) {
             document.getElementById('current-payment-status').innerHTML = `✓ Payment Verified by Admin <br> ⚠ No payment screenshot uploaded yet`;
             //document.getElementById('reg-qr').classList.remove('hidden');
         } else if (!r.paymentVerified && r.paymentScreenshotUrl) {
-            document.getElementById('current-payment-status').innerHTML = `✓ Payment screenshot uploaded. <a href="${r.paymentScreenshotUrl}" target="_blank" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ⚠ Payment Not Verified by Admin `;
+            document.getElementById('current-payment-status').innerHTML = `✓ Payment screenshot uploaded. <a href="#" data-private-upload="${encodeURIComponent(r.paymentScreenshotUrl.split('/').pop())}" target="_blank" rel="noopener" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ⚠ Payment Not Verified by Admin `;
+            loadAdminPrivateUploads(document.getElementById('current-payment-status'));
             //document.getElementById('reg-qr').classList.remove('hidden');
         }  else {
             document.getElementById('current-payment-status').innerText = `⚠ No payment screenshot uploaded yet.`;
@@ -2237,12 +2281,17 @@ function exportAuctionCSV() {
     }
 
     async function handleEditAction(id, action) {
-        await fetch(`/api/admin/registrants/${id}/handle-edits`, {
+        const res = await fetch(`/api/admin/registrants/${id}/handle-edits`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
             body: JSON.stringify({ action })
         });
-        showAlert(`Profile edit request ${action}d successfully!`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            showAlert(data.error || 'Could not process the profile edit.', true);
+            return;
+        }
+        showAlert(data.message || `Profile edit request ${action}d successfully!`);
         loadAdminData();
     }
 
@@ -2445,6 +2494,7 @@ function exportAuctionCSV() {
             teamB,
             venue: document.getElementById('match-venue').value.trim(),
             matchDate: document.getElementById('match-date').value,
+            oversPerInnings: Number(document.getElementById('match-overs').value),
             status: 'Scheduled'
         };
 
@@ -2510,7 +2560,7 @@ function exportAuctionCSV() {
             }
             // Load Rules
             allRules = data.rules || [];
-            if(data.matches) await loadAdminMatches(data.matches);
+            if(data.matches) await loadAdminMatches();
             if(data.players) await loadMatchTeamDropdowns(data.players)
             if (data.notices){
                 document.getElementById('notices-list').innerHTML = data.notices.map(n => `
@@ -2685,9 +2735,16 @@ function exportAuctionCSV() {
         if (!container) return;
 
         try {
-            
+            if (!Array.isArray(matches)) {
+                const response = await fetch('/api/admin/matches', {
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    cache: 'no-store'
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                matches = (await response.json()).matches || [];
+            }
             if (matches.length === 0) {
-                container.innerHTML = `<div class="p-4 rounded-xl bg-slate-900/60 border border-slate-700/60 text-slate-400 text-xs text-center">No scheduled matches yet.</div>`;
+                container.innerHTML = `<div class="p-4 rounded-xl bg-slate-900/60 border border-slate-700/60 text-slate-400 text-xs text-center">No matches scheduled yet.</div>`;
                 return;
             }
 
@@ -2706,15 +2763,20 @@ function exportAuctionCSV() {
                             <div class="text-xs text-slate-400 flex flex-wrap gap-x-3 gap-y-1">
                                 <span><i class="fa-regular fa-clock mr-1 text-indigo-400"></i>${escapeMatchHtml(dateLabel)}</span>
                                 <span><i class="fa-solid fa-location-dot mr-1 text-amber-400"></i>${escapeMatchHtml(m.venue)}</span>
+                                <span class="uppercase font-bold ${m.status === 'Live' ? 'text-rose-300' : 'text-slate-400'}">${escapeMatchHtml(m.status)} · ${Number(m.oversPerInnings) || 20} overs</span>
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            onclick="deleteAdminMatch('${id}')"
-                            class="shrink-0 bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold px-3 py-1.5 rounded-lg text-xs transition"
-                        >
-                            <i class="fa-solid fa-trash mr-1"></i> Delete
-                        </button>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <a href="/admin/scorer?match=${id}" class="bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/30 font-bold px-3 py-1.5 rounded-lg text-xs transition">
+                                <i class="fa-solid fa-stopwatch mr-1"></i> ${m.status === 'Live' ? 'Scoring' : 'Score Match'}
+                            </a>
+                            <a href="/live-score?match=${id}" target="_blank" rel="noopener" class="bg-sky-500/15 hover:bg-sky-500 text-sky-300 hover:text-slate-950 border border-sky-500/30 font-bold px-3 py-1.5 rounded-lg text-xs transition">
+                                <i class="fa-solid fa-chart-simple mr-1"></i> Board
+                            </a>
+                            <button type="button" onclick="deleteAdminMatch('${id}')" class="bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold px-3 py-1.5 rounded-lg text-xs transition">
+                                <i class="fa-solid fa-trash mr-1"></i> Delete
+                            </button>
+                        </div>
                     </div>
                 `;
             }).join('');
@@ -3211,7 +3273,7 @@ function openPlayerModal(id) {
         </div>
         <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
                 <span class="text-slate-500">Aadhar Photo:</span> 
-                <span class="font-bold text-white">${player.aadharPhotoUrl?`<a href="${player.aadharPhotoUrl || '#'}" target="_blank" class="text-amber-400 underline ml-1">View Aadhar</a>`:'N/A'}</span>
+                <span class="font-bold text-white">${player.aadharPhotoUrl?`<a href="#" data-private-upload="${encodeURIComponent(player.aadharPhotoUrl.split('/').pop())}" target="_blank" rel="noopener" class="text-amber-400 underline ml-1">View Aadhar</a>`:'N/A'}</span>
         </div>
 
         <!-- Show only for Players or Both -->
@@ -3262,7 +3324,7 @@ function openPlayerModal(id) {
         </div>
         <div class="flex justify-between bg-slate-950/40 p-2.5 rounded-lg">
                 <span class="text-slate-500">Payment Proof:</span> 
-                <span class="font-bold text-white">${player.paymentScreenshotUrl?`<a href="${player.paymentScreenshotUrl || '#'}" target="_blank" class="text-amber-400 underline ml-1">View Payment Proof</a>`:'N/A'}</span>
+                <span class="font-bold text-white">${player.paymentScreenshotUrl?`<a href="#" data-private-upload="${encodeURIComponent(player.paymentScreenshotUrl.split('/').pop())}" target="_blank" rel="noopener" class="text-amber-400 underline ml-1">View Payment Proof</a>`:'N/A'}</span>
             </div>
         <div class="bg-slate-950/40 p-2.5 rounded-lg space-y-1">
             <span class="text-slate-500 block">About / Bio:</span>
@@ -3272,6 +3334,7 @@ function openPlayerModal(id) {
 `;
 
     document.getElementById('details-modal').classList.remove('hidden');
+    loadAdminPrivateUploads(modalContent);
 }
     // Function 2: Display Payment Screenshot Only
 function showPaymentProof(id) {
@@ -3287,10 +3350,10 @@ function showPaymentProof(id) {
                 <p class="text-xs text-slate-400">Registrant: ${player.fullName} (${player.phone})</p>
             </div>
             <div class="flex justify-center bg-slate-950 p-2 rounded-xl border border-slate-800 max-h-[60vh] overflow-hidden">
-                <img src="${player.paymentScreenshotUrl}" class="max-h-[55vh] w-auto object-contain rounded-lg">
+                <img data-private-upload="${encodeURIComponent(player.paymentScreenshotUrl.split('/').pop())}" class="max-h-[55vh] w-auto object-contain rounded-lg">
             </div>
             <div class="text-right">
-                <a href="${player.paymentScreenshotUrl}" target="_blank" class="inline-block bg-indigo-500/20 text-indigo-400 text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-500/30 transition">
+                <a href="#" data-private-upload="${encodeURIComponent(player.paymentScreenshotUrl.split('/').pop())}" target="_blank" rel="noopener" class="inline-block bg-indigo-500/20 text-indigo-400 text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-500/30 transition">
                     Open Full Image <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i>
                 </a>
             </div>
@@ -3305,6 +3368,7 @@ function showPaymentProof(id) {
     }
 
     document.getElementById('details-modal').classList.remove('hidden');
+    loadAdminPrivateUploads(modalContent);
 }
 function closeDetailsModal() {
     document.getElementById('details-modal').classList.add('hidden');
@@ -3377,6 +3441,7 @@ async function compressImage(file, maxSizeKB = 150, maxWidth = 800, quality = 0.
     // Initialize Admin Dashboard Data
     loadAdminData();
 </script>
+<script src="./static/js/common.js"></script>
 
 </body>
 </html>

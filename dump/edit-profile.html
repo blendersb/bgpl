@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BGPL 2027 - Edit Profile</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen flex flex-col">
+    <!-- NAVIGATION HEADER -->
+    <header class="glass-nav sticky top-0 z-50 shadow-2xl bg-slate-950/80 backdrop-blur-md border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+            
+            <!-- BRAND LOGO & TITLE -->
+            <a href="/" class="flex items-center space-x-3 group">
+                <img src="./static/logo-n.png" alt="BGPL Logo" class="w-10 h-10 object-contain rounded-xl bg-slate-900/80 p-1 border border-amber-500/30 group-hover:border-amber-400 transition">
+                <div>
+                    <h1 class="text-lg font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-amber-200 to-yellow-400">BGPL 2027</h1>
+                    <p class="text-[10px] text-slate-400 font-medium tracking-widest uppercase">Bamundi Gram Premier League</p>
+                </div>
+            </a>
+
+            <!-- DESKTOP NAVIGATION LINKS -->
+            <nav class="hidden md:flex items-center space-x-5 text-sm font-semibold">
+                <a href="/" class="text-slate-300 transition hover:text-amber-400 flex items-center space-x-1.5 px-3 py-1.5 rounded-xl hover:bg-slate-900">
+                    <i class="fa-solid fa-house text-xs"></i>
+                    <span>Home</span>
+                </a>
+                <a href="/directory?filter=Player" class="text-slate-300 transition hover:text-amber-400 flex items-center space-x-1.5 px-3 py-1.5 rounded-xl hover:bg-slate-900">
+                    <i class="fa-solid fa-users text-xs text-amber-500"></i>
+                    <span>Players</span>
+                </a>
+                <a href="/directory?filter=Team" class="text-slate-300 transition hover:text-amber-400 flex items-center space-x-1.5 px-3 py-1.5 rounded-xl hover:bg-slate-900">
+                    <i class="fa-solid fa-shield-halved text-xs text-indigo-400"></i>
+                    <span>Teams</span>
+                </a>
+                <a href="/directory?filter=Owner" class="text-slate-300 transition hover:text-amber-400 flex items-center space-x-1.5 px-3 py-1.5 rounded-xl hover:bg-slate-900">
+                    <i class="fa-solid fa-user-tie text-xs text-emerald-400"></i>
+                    <span>Owners</span>
+                </a>
+                <a href="/register" class="text-slate-300 transition hover:text-amber-400 flex items-center space-x-1.5 px-3 py-1.5 rounded-xl hover:bg-slate-900">
+                    <i class="fa-solid fa-user-plus text-xs text-rose-400"></i>
+                    <span>Registration</span>
+                </a>
+                <a href="/edit-profile" class="text-amber-400 transition hover:text-amber-300 flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                    <i class="fa-solid fa-user-pen text-xs"></i>
+                    <span>Edit Profile</span>
+                </a>
+                <a href="/admin" class="bg-amber-500/10 border border-amber-500/30 text-amber-400 px-3.5 py-1.5 rounded-xl transition hover:bg-amber-500 hover:text-slate-950 shadow-lg shadow-amber-500/10 flex items-center space-x-1.5">
+                    <i class="fa-solid fa-lock text-xs"></i>
+                    <span>Admin</span>
+                </a>
+            </nav>
+
+            <!-- MOBILE HAMBURGER TOGGLE BUTTON -->
+            <div class="md:hidden flex items-center space-x-2">
+                <a href="/admin" class="bg-amber-500/10 border border-amber-500/30 text-amber-400 px-3 py-1.5 rounded-xl text-xs font-bold">
+                    <i class="fa-solid fa-lock mr-1"></i> Admin
+                </a>
+                <button id="mobile-menu-button" onclick="toggleMobileMenu()" class="text-slate-300 hover:text-amber-400 focus:outline-none p-2 rounded-xl bg-slate-900 border border-slate-800">
+                    <i class="fa-solid fa-bars text-lg" id="menu-icon"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- COLLAPSIBLE MOBILE MENU DROPDOWN -->
+        <div id="mobile-menu" class="hidden md:hidden bg-slate-950/95 backdrop-blur-xl border-t border-slate-800 px-4 pt-3 pb-5 space-y-2 shadow-2xl">
+            <a href="/" class="flex items-center space-x-3 text-slate-300 font-semibold py-2.5 px-3 rounded-xl hover:bg-slate-900 transition">
+                <i class="fa-solid fa-house w-5 text-center text-amber-500"></i>
+                <span>Home</span>
+            </a>
+            <a href="/directory?filter=Player" class="flex items-center space-x-3 text-slate-300 font-semibold py-2.5 px-3 rounded-xl hover:bg-slate-900 transition">
+                <i class="fa-solid fa-users w-5 text-center text-amber-500"></i>
+                <span>Players Directory</span>
+            </a>
+            <a href="/directory?filter=Team" class="flex items-center space-x-3 text-slate-300 font-semibold py-2.5 px-3 rounded-xl hover:bg-slate-900 transition">
+                <i class="fa-solid fa-shield-halved w-5 text-center text-indigo-400"></i>
+                <span>Teams</span>
+            </a>
+            <a href="/directory?filter=Owner" class="flex items-center space-x-3 text-slate-300 font-semibold py-2.5 px-3 rounded-xl hover:bg-slate-900 transition">
+                <i class="fa-solid fa-user-tie w-5 text-center text-emerald-400"></i>
+                <span>Team Owners</span>
+            </a>
+            <a href="/register" class="flex items-center space-x-3 text-slate-300 font-semibold py-2.5 px-3 rounded-xl hover:bg-slate-900 transition">
+                <i class="fa-solid fa-user-plus w-5 text-center text-rose-400"></i>
+                <span>Registration</span>
+            </a>
+            <a href="/edit-profile" class="flex items-center space-x-3 text-amber-400 font-semibold py-2.5 px-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                <i class="fa-solid fa-user-pen w-5 text-center"></i>
+                <span>Edit Profile</span>
+            </a>
+        </div>
+    </header>
+
+    <main class="max-w-2xl w-full mx-auto p-4 flex-grow">
+        <!-- FLOATING TOP-RIGHT NOTIFICATION TOAST -->
+        <div id="alert-box" class="fixed top-5 right-5 z-[9999] hidden transition-all duration-300 transform translate-y-[-10%] opacity-0 max-w-sm p-4 rounded-xl shadow-2xl text-xs font-bold border backdrop-blur-md flex items-center space-x-3">
+            <!-- Icon or message placeholder -->
+            <span id="alert-icon"></span>
+            <span id="alert-text"></span>
+        </div>
+        <!-- STEP 1: AUTHENTICATION LOGIN CARD -->
+        <div id="auth-card" class="bg-slate-800 rounded-xl p-6 border border-slate-700 shadow-2xl space-y-6">
+            <div class="text-center space-y-1">
+                <h2 class="text-2xl font-bold text-amber-400">Manage Your Registration</h2>
+                <p class="text-xs text-slate-400">Enter your registered Phone/Email and Password to access your profile.</p>
+            </div>
+            <form id="auth-form" onsubmit="handleAuth(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Phone Number or Email *</label>
+                    <input type="text" id="auth-identifier" required placeholder="Enter registered phone or email" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Password *</label>
+                    <input type="password" id="auth-password" required placeholder="Enter your password" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                </div>
+                <button type="submit" class="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black py-3 rounded-xl shadow-lg transition">
+                    Access Profile
+                </button>
+            </form>
+        </div>
+
+        <!-- STEP 2: EDIT PROFILE FORM (Hidden until authenticated) -->
+        <div id="edit-card" class="bg-slate-800 rounded-xl p-6 border border-slate-700 shadow-2xl space-y-6 hidden">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h2 class="text-xl font-bold text-amber-400">Edit Profile Details</h2>
+                <button onclick="location.reload()" class="text-xs text-slate-400 hover:text-rose-400 font-semibold"><i class="fa-solid fa-arrow-rotate-left mr-1"></i> Switch Account</button>
+            </div>
+
+            <form id="edit-form" onsubmit="handleUpdate(event)" class="space-y-4" enctype="multipart/form-data">
+                <input type="hidden" id="edit-id">
+                <!-- Satatus -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Registration Status</label>
+                        <input type="text" id="edit-registration-status" disabled class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-slate-400 text-sm cursor-not-allowed">
+                        
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Auction Status</label>
+                        <input type="text" id="edit-auction-status" disabled class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-slate-400 text-sm cursor-not-allowed">
+                        
+                    </div>
+                </div>
+                <!-- Full Name -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Full Name *</label>
+                    <input type="text" id="edit-name" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                </div>
+
+                <!-- Role (Locked / Read-Only Display with hidden input) & Age -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Role (Locked)</label>
+                        <input type="text" id="edit-role-display" disabled class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-slate-400 text-sm cursor-not-allowed">
+                        <input type="hidden" id="edit-role">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Age *</label>
+                        <input type="number" id="edit-age" required min="10" max="70" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Jersey Size *</label>
+                        <select id="edit-jersey-size" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                            <option value="S">S</option>
+                            <option value="M">M</option>
+                            <option value="L">L</option>
+                            <option value="XL">XL</option>
+                            <option value="XXL">XXL</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Phone & Email -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Phone Number *</label>
+                        <input type="tel" id="edit-phone" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Aadhar Number</label>
+                        <input type="text" id="edit-aadhaar" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                    </div>
+                </div>
+                <!-- Address & Description -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Email Address *</label>
+                    <input type="email" id="edit-email" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                </div>
+
+                <!-- PLAYER SPECIFIC FIELDS -->
+                <div id="edit-player-spec-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Player Category *</label>
+                        <select id="edit-category" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                            <option value="Batsman">Batsman</option>
+                            <option value="Bowler">Bowler</option>
+                            <option value="All-Rounder">All-Rounder</option>
+                            <option value="Wicket-Keeper">Wicket-Keeper</option>
+                            <option value="Wicket-Keeper + Batsman">Wicket-Keeper + Batsman</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Style *</label>
+                        <select id="edit-style" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                            <option value="Right-Handed">Right-Handed</option>
+                            <option value="Left-Handed">Left-Handed</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="edit-owner-spec-fields">
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Team Name *</label>
+                    <input type="text" id="edit-teamName" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                </div>
+                <!-- Address & Description -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Address / Village *</label>
+                    <input type="text" id="edit-address"  class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Player Bio / Description</label>
+                    <textarea id="edit-description" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm h-20 focus:outline-none focus:border-amber-400"></textarea>
+                </div>
+
+                <!-- LOCAL FILE UPLOADS (Role-based & Payment Verification conditioned) -->
+                <div class="space-y-4 pt-2 border-t border-slate-800">
+                    <!-- Photo Upload (Player / Both) -->
+                    <div id="edit-photo-upload-group">
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Update Photo (Local File)</label>
+                        <input type="file" id="edit-photo-file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-500 file:text-slate-950 hover:file:bg-amber-400">
+                        <p id="current-photo-status" class="text-[10px] text-slate-400 mt-1"></p>
+                    </div>
+
+                    <!-- aadhar Photo Upload (Player / Both) -->
+                    <div id="edit-aadhar-photo-upload-group">
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Update Aadhar</label>
+                        <input type="file" id="edit-aadhar-photo-file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-500 file:text-slate-950 hover:file:bg-amber-400">
+                        <p id="current-aadhar-photo-status" class="text-[10px] text-slate-400 mt-1"></p>
+                    </div>
+
+                    <!-- Team Logo Upload (Team Owner / Both) -->
+                    <div id="edit-team-logo-upload-group" class="hidden">
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Update Team Logo (Local File)</label>
+                        <input type="file" id="edit-logo-file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-500 file:text-white hover:file:bg-indigo-400">
+                        <p id="current-logo-status" class="text-[10px] text-slate-400 mt-1"></p>
+                    </div>
+
+                    <!-- Payment Screenshot Upload (Hidden if paymentVerified is true) -->
+                     <div id="reg-qr" class=" bg-slate-900/80 border border-slate-700 p-5 rounded-2xl space-y-4">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <p class="text-xs text-slate-400">Required Registration Fee</p>
+                                <h4 id="fee-amount" class="text-2xl font-black text-amber-400">₹--</h4>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-[10px] text-slate-400">Pay via any UPI App</p>
+                                <p id="display-upi-id" class="text-xs font-bold text-emerald-400">Loading UPI...</p>
+                            </div>
+                        </div>
+
+                        <!-- QR Code & Deep Link Container -->
+                        <div class="flex  flex-col sm:flex-row items-center gap-4 pt-3 border-t border-slate-800">
+                            <div class="w-32 h-32 bg-slate-950 p-2 rounded-xl border border-slate-700 flex items-center justify-center">
+                                <img id="qr-code-img" src="" alt="Payment QR Code" class="w-full h-full object-contain rounded-lg">
+                            </div>
+                            <div class="space-y-2 flex-1 text-xs text-slate-300 text-center sm:text-left">
+                                <p class="font-bold text-white">How to pay:</p>
+                                <p>1. Scan the QR code using Google Pay, PhonePe, Paytm, or BHIM.</p>
+                                <p>2. Complete the payment corresponding to your role fee.</p>
+                                <p>3. Upload your payment screenshot below to submit verification.</p>
+                                <a id="upi-deeplink" href="#" class="inline-block mt-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950 font-bold px-4 py-2 rounded-xl transition">
+                                    <i class="fa-solid fa-mobile-screen-button mr-1"></i> Pay via UPI App
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="edit-payment-upload-wrapper">
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Update Payment Screenshot (Local File)</label>
+                        <input type="file" id="edit-payment-file" accept="image/*" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white text-xs file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-500 file:text-slate-950 hover:file:bg-emerald-400">
+                        <p id="current-payment-status" class="text-[10px] text-slate-400 mt-1"></p>
+                    </div>
+                </div>
+
+                <!-- SECURITY & PASSWORD VERIFICATION -->
+                <div class="pt-2 border-t border-slate-800 space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-amber-400 mb-1">Confirm Current Password (Required to Save) *</label>
+                        <input type="password" id="edit-current-password" required placeholder="Enter current password" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">New Password (Optional)</label>
+                        <input type="password" id="edit-new-password" placeholder="Leave blank to keep existing password" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-amber-400">
+                    </div>
+                </div>
+
+                <div class="flex space-x-3 pt-2">
+                    <button type="submit" class="flex-1 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-slate-950 font-black py-3.5 rounded-xl shadow-lg transition">
+                        Save Changes
+                    </button>
+                    <button type="button" onclick="location.reload()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold px-5 py-3.5 rounded-xl transition">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <script>
+        ////////// registration end script //////
+const countDownDate = new Date("Dec 18, 2026 23:59:59").getTime();
+
+    function checkDeadlineAndRedirect() {
+        const now = Date.now();
+        if (now >= countDownDate) {
+            window.location.replace("/"); // Redirects to home page without keeping expired page in history
+        }
+    }
+
+    // Check immediately on page load
+    checkDeadlineAndRedirect();
+        function toggleEditRoleFields() {
+            const role = document.getElementById('edit-role').value;
+            const playerSpec = document.getElementById('edit-player-spec-fields');
+            const ownerSpec = document.getElementById('edit-owner-spec-fields');    
+            const photoGroup = document.getElementById('edit-photo-upload-group');
+            const logoGroup = document.getElementById('edit-team-logo-upload-group');
+            const paymentWrapper = document.getElementById('edit-payment-upload-wrapper');
+            const feeAmountEl = document.getElementById('fee-amount');
+            const upiDeeplink = document.getElementById('upi-deeplink');
+            let currentFee = 200;
+            if (role === 'Player') {
+                playerSpec.classList.remove('hidden');
+                ownerSpec.classList.add('hidden');
+                photoGroup.classList.remove('hidden');
+                logoGroup.classList.add('hidden');
+                currentFee = tournamentConfig.playerFee;
+            } else if (role === 'Team Owner') {
+                playerSpec.classList.add('hidden');
+                ownerSpec.classList.remove('hidden');
+                photoGroup.classList.remove('hidden');
+                logoGroup.classList.remove('hidden');
+                currentFee = tournamentConfig.ownerFee;
+            } else {
+                // Both
+                
+                playerSpec.classList.remove('hidden');
+                ownerSpec.classList.remove('hidden');
+                photoGroup.classList.remove('hidden');
+                logoGroup.classList.remove('hidden');
+                currentFee = tournamentConfig.bothFee;
+            }
+
+            // If payment is already verified by admin, hide the payment screenshot upload option
+            // if (paymentVerified) {
+            //     paymentWrapper.classList.add('hidden');
+            // } else {
+            //     paymentWrapper.classList.remove('hidden');
+            // }
+
+            feeAmountEl.innerText = `₹${currentFee}`;
+        // Generate UPI deep link (upi://pay?pa=...&am=...)
+        upiDeeplink.href = `upi://pay?pa=${encodeURIComponent(tournamentConfig.upiId)}&pn=BGPL%202027&am=${currentFee}&cu=INR`;
+    
+        }
+
+        async function handleAuth(e) {
+            e.preventDefault();
+            const identifier = document.getElementById('auth-identifier').value;
+            const password = document.getElementById('auth-password').value;
+
+            try {
+                const res = await fetch('/api/register/auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ identifier, password })
+                });
+                const data = await res.json();
+
+                if (res.ok) {
+                    const user = data.registrant;
+                    document.getElementById('edit-id').value = user._id;
+                    document.getElementById('edit-name').value = user.fullName || '';
+                    document.getElementById('edit-role').value = user.role || 'Player';
+                    document.getElementById('edit-role-display').value = user.role || 'Player';
+                    document.getElementById('edit-age').value = user.age || '';
+                    document.getElementById('edit-phone').value = user.phone || '';
+                    document.getElementById('edit-email').value = user.email || '';
+                    document.getElementById('edit-aadhaar').value = user.aadhaar || '';
+                    document.getElementById('edit-address').value = user.address || '';
+                    document.getElementById('edit-teamName').value = user.teamName || '';
+                    document.getElementById('edit-description').value = user.description || '';
+                    document.getElementById('edit-auction-status').value = user.auctionStatus || 'Unsold';
+                    document.getElementById('edit-registration-status').value = user.status || 'Pending';
+                    if (user.category) document.getElementById('edit-category').value = user.category;
+                    if (user.style) document.getElementById('edit-style').value = user.style;
+                    if (user.jerseySize) document.getElementById('edit-jersey-size').value = user.jerseySize;
+                    // Photo Status Preview
+                    if (user.photoUrl) {
+                        document.getElementById('current-photo-status').innerHTML = `✓ Photo uploaded. <a href="${user.photoUrl}" target="_blank" class="text-amber-400 underline ml-1">View Current Photo</a>`;
+                    } else {
+                        document.getElementById('current-photo-status').innerText = `⚠ No member photo uploaded yet.`;
+                    }
+                    if (user.aadharPhotoUrl) {
+                        document.getElementById('current-aadhar-photo-status').innerHTML = `✓ Aadhar uploaded. <a href="${user.aadharPhotoUrl}" target="_blank" class="text-amber-400 underline ml-1">View Current Aadhar</a>`;
+                    } else {
+                        document.getElementById('current-aadhar-photo-status').innerText = `⚠ No Aadhar uploaded yet.`;
+                    }
+
+                    // Team Logo Status Preview
+                    if (user.teamLogoUrl) {
+                        document.getElementById('current-logo-status').innerHTML = `✓ Team logo uploaded. <a href="${user.teamLogoUrl}" target="_blank" class="text-indigo-400 underline ml-1">View Current Logo</a>`;
+                    } else {
+                        document.getElementById('current-logo-status').innerText = `⚠ No team logo uploaded yet.`;
+                    }
+
+                    // Payment Status Preview
+                    if (user.paymentVerified && user.paymentScreenshotUrl) {
+                        document.getElementById('current-payment-status').innerHTML = `<span class="text-emerald-400 font-bold">✓ Payment screenshot uploaded. <a href="${user.paymentScreenshotUrl}" target="_blank" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ✓ Payment Verified by Admin</span>`;
+                        document.getElementById('reg-qr').classList.add('hidden');
+                    } else if (user.paymentVerified && !user.paymentScreenshotUrl) {
+                        document.getElementById('current-payment-status').innerHTML = `✓ Payment Verified by Admin <br> ⚠ No payment screenshot uploaded yet`;
+                        document.getElementById('reg-qr').classList.remove('hidden');
+                    } else if (!user.paymentVerified && user.paymentScreenshotUrl) {
+                        document.getElementById('current-payment-status').innerHTML = `✓ Payment screenshot uploaded. <a href="${user.paymentScreenshotUrl}" target="_blank" class="text-emerald-400 underline ml-1">View Screenshot</a> <br> ⚠ Payment Not Verified by Admin `;
+                        document.getElementById('reg-qr').classList.remove('hidden');
+                    }  else {
+                        document.getElementById('current-payment-status').innerText = `⚠ No payment screenshot uploaded yet.`;
+                        document.getElementById('reg-qr').classList.remove('hidden');
+                    }
+
+                    // Apply role-based visibility rules
+                    toggleEditRoleFields();
+
+                    // Switch view from Auth Card to Edit Card
+                    document.getElementById('auth-card').classList.add('hidden');
+                    document.getElementById('edit-card').classList.remove('hidden');
+                    document.getElementById('alert-box').classList.add('hidden');
+                } else {
+                    showAlert(data.error || 'Authentication failed.', true);
+                }
+            } catch (err) {
+                showAlert('Server connection error.', true);
+            }
+        }
+
+        async function handleUpdate(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-id').value;
+            const formData = new FormData();
+            formData.append('fullName', document.getElementById('edit-name').value);
+            formData.append('role', document.getElementById('edit-role').value);
+            formData.append('age', document.getElementById('edit-age').value);
+            formData.append('phone', document.getElementById('edit-phone').value);
+            formData.append('email', document.getElementById('edit-email').value);
+            formData.append('aadhaar', document.getElementById('edit-aadhaar').value);
+            formData.append('address', document.getElementById('edit-address').value);
+            formData.append('description', document.getElementById('edit-description').value);
+            formData.append('category', document.getElementById('edit-category').value);
+            formData.append('style', document.getElementById('edit-style').value);
+            formData.append('jerseySize', document.getElementById('edit-jersey-size').value);   
+            formData.append('password', document.getElementById('edit-current-password').value);
+            formData.append('teamName', document.getElementById('edit-teamName').value);
+            const newPass = document.getElementById('edit-new-password').value;
+            if (newPass) formData.append('newPassword', newPass);
+
+            // Files
+            const photoFile = document.getElementById('edit-photo-file').files[0];
+            if (photoFile) formData.append('photo', photoFile);
+
+            const aadharPhotoFile = document.getElementById('edit-aadhar-photo-file').files[0];
+            if (aadharPhotoFile) formData.append('aadharPhoto', aadharPhotoFile);
+
+            const logoFile = document.getElementById('edit-logo-file').files[0];
+            if (logoFile) formData.append('teamLogo', logoFile);
+
+            const paymentFile = document.getElementById('edit-payment-file').files[0];
+            if (paymentFile) formData.append('paymentScreenshot', paymentFile);
+
+            try {
+                const res = await fetch(`/api/register/${id}`, {
+                    method: 'PUT',
+                    body: formData
+                });
+                const data = await res.json();
+
+                if (res.ok) {
+                    showAlert(data.message || 'Profile updated successfully!');
+                    setTimeout(() => location.reload(), 2000);
+                } else {
+                    showAlert(data.error || 'Update failed.', true);
+                }
+            } catch (err) {
+                showAlert('Failed to update profile.', true);
+            }
+        }
+        // function toggleRoleFields() {
+        //     const role = document.getElementById('edit-role').value;
+        //     const playerSpec = document.getElementById('player-spec-fields');
+        //     const ownerSpec = document.getElementById('owner-spec-fields');
+        //     //const photoGroup = document.getElementById('photo-upload-group');
+        //     const logoGroup = document.getElementById('team-logo-upload-group');
+        //     const feeAmountEl = document.getElementById('fee-amount');
+        //     const upiDeeplink = document.getElementById('upi-deeplink');
+
+        //     let currentFee = 500;
+        //     if (role === 'Player') {
+        //         playerSpec.classList.remove('hidden');
+        //         //photoGroup.classList.remove('hidden');
+        //         logoGroup.classList.add('hidden');
+        //         ownerSpec.classList.add('hidden');
+        //         currentFee = tournamentConfig.playerFee;
+        //     } else if (role === 'Team Owner') {
+        //         playerSpec.classList.add('hidden');
+        //         //photoGroup.classList.add('hidden');
+        //         logoGroup.classList.remove('hidden');
+        //         ownerSpec.classList.remove('hidden');
+        //         currentFee = tournamentConfig.ownerFee;
+        //     } else {
+        //         playerSpec.classList.remove('hidden');
+        //         //photoGroup.classList.remove('hidden');
+        //         logoGroup.classList.remove('hidden');
+        //         currentFee = tournamentConfig.bothFee;
+        //     }
+
+        //     feeAmountEl.innerText = `₹${currentFee}`;
+        //     // Generate UPI deep link (upi://pay?pa=...&am=...)
+        //     upiDeeplink.href = `upi://pay?pa=${encodeURIComponent(tournamentConfig.upiId)}&pn=BGPL%202027&am=${currentFee}&cu=INR`;
+        // }
+    
+
+        // Fetch config on load
+        let tournamentConfig = { playerFee: 200, ownerFee: 2000, bothFee: 2200, upiId: 'bgpl2027@upi', qrCodeUrl: '' };
+
+        fetch('/api/public/config')
+            .then(res => res.json())
+            .then(data => {
+                if (data) {
+                    tournamentConfig = data;
+                    document.getElementById('display-upi-id').innerText = data.upiId || 'bgpl2027@upi';
+                    if (data.qrCodeUrl) {
+                        document.getElementById('qr-code-img').src = data.qrCodeUrl;
+                    }
+                    toggleEditRoleFields(); // Refresh fee values
+                }
+            });
+    </script>
+    <script src="./static/js/common.js"></script>
+</body>
+</html>

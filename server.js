@@ -12,9 +12,48 @@ const xss = require('xss-clean');
 const e = require('express');
 const multer = require('multer');
 const fs = require('fs');
+const crypto = require('crypto');
+const {
+    S3Client,
+    PutObjectCommand,
+    GetObjectCommand,
+    DeleteObjectCommand
+} = require('@aws-sdk/client-s3');
 const app = express();
 const bcrypt = require('bcrypt');
 const { type } = require('os');
+const JWT_SECRET = process.env.JWT_SECRET;
+const LEGACY_UPLOAD_DIR = path.join(__dirname, 'public/uploads');
+const DEFAULT_DATA_DIR = process.env.VERCEL ? '/tmp/bgpl' : __dirname;
+const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(DEFAULT_DATA_DIR, 'uploads');
+const PRIVATE_UPLOAD_DIR = process.env.PRIVATE_UPLOAD_DIR || path.join(DEFAULT_DATA_DIR, 'private-uploads');
+const OBJECT_STORAGE = process.env.OBJECT_STORAGE || 'local';
+const MAX_UPLOAD_SIZE = 5 * 1024 * 1024;
+const s3Client = OBJECT_STORAGE === 's3'
+    ? new S3Client({
+        region: process.env.S3_REGION || 'us-east-1',
+        ...(process.env.S3_ENDPOINT ? {
+            endpoint: process.env.S3_ENDPOINT,
+            forcePathStyle: true
+        } : {}),
+        credentials: process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY
+            ? {
+                accessKeyId: process.env.S3_ACCESS_KEY_ID,
+                secretAccessKey: process.env.S3_SECRET_ACCESS_KEY
+            }
+            : undefined
+    })
+    : null;
+
+if (!['local', 's3'].includes(OBJECT_STORAGE)) {
+    throw new Error('OBJECT_STORAGE must be either "local" or "s3".');
+}
+if (OBJECT_STORAGE === 's3' && (!process.env.S3_BUCKET || !process.env.S3_ACCESS_KEY_ID || !process.env.S3_SECRET_ACCESS_KEY)) {
+    throw new Error('S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY are required for object storage.');
+}
+if (process.env.VERCEL && OBJECT_STORAGE !== 's3') {
+    throw new Error('Vercel deployments require OBJECT_STORAGE=s3 for persistent uploads.');
+}
 
 
 // 1. Trust proxy first (required behind Nginx / Cloudflare / VPS reverse proxy)
@@ -22,8 +61,8 @@ app.set('trust proxy', 1);
 
 // 2. Core security & body parsing
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(cors({ origin: process.env.CLIENT_URL || '*', credentials: true }));
-app.use(express.json({ limit: '15mb' }));
+app.use(cors({ origin: process.env.CLIENT_URL || false }));
+app.use(express.json({ limit: '1mb' }));
 app.use(mongoSanitize());
 app.use(xss());
 
@@ -37,6 +76,14 @@ const authOrWriteLimiter = rateLimit({
     skip: (req) => req.method === 'GET' || req.path.startsWith('/auction/live')
 });
 
+const adminLoginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many login attempts. Please try again later.' }
+});
+
 const overlayPollLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute
     max: 120,
@@ -46,7 +93,7 @@ const overlayPollLimiter = rateLimit({
 });
 
 app.use('/api/auction/live', overlayPollLimiter);
-app.use('/api/register/auth', authOrWriteLimiter);
+app.use('/api/register', authOrWriteLimiter);
 
 // 4. General /api/ limiter (skips high-frequency auction & config routes)
 const SKIPPED_API_PREFIXES = [
@@ -68,23 +115,155 @@ app.use('/api/', rateLimit({
     skip: (req) => SKIPPED_API_PREFIXES.some((prefix) => req.originalUrl.startsWith(prefix))
 }));
 // Ensure the uploads directory exists
-const uploadDir = path.join(__dirname, 'public/uploads');
-if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+fs.mkdirSync(PRIVATE_UPLOAD_DIR, { recursive: true });
+if (!s3Client && fs.existsSync(LEGACY_UPLOAD_DIR)) {
+    for (const filename of fs.readdirSync(LEGACY_UPLOAD_DIR)) {
+        if (!/^(aadharPhoto|paymentScreenshot)-[a-zA-Z0-9._-]+$/.test(filename)) continue;
+        const source = path.join(LEGACY_UPLOAD_DIR, filename);
+        const destination = path.join(PRIVATE_UPLOAD_DIR, filename);
+        if (fs.statSync(source).isFile() && !fs.existsSync(destination)) {
+            fs.renameSync(source, destination);
+        }
+    }
 }
 
 // Configure Multer storage
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
-        cb(null, uploadDir);
+        const isPrivate = ['aadharPhoto', 'paymentScreenshot'].includes(file.fieldname);
+        cb(null, isPrivate ? PRIVATE_UPLOAD_DIR : UPLOAD_DIR);
     },
     filename: (req, file, cb) => {
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+        const extension = {
+            'image/jpeg': '.jpg',
+            'image/png': '.png',
+            'image/webp': '.webp',
+            'image/gif': '.gif'
+        }[file.mimetype];
+        cb(null, file.fieldname + '-' + uniqueSuffix + extension);
     }
 });
 
-const upload = multer({ storage });
+const upload = multer({
+    storage,
+    limits: { fileSize: MAX_UPLOAD_SIZE, files: 4 },
+    fileFilter: (req, file, cb) => {
+        if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.mimetype)) {
+            return cb(new Error('Only JPEG, PNG, WebP, and GIF uploads are allowed.'));
+        }
+        cb(null, true);
+    }
+});
+
+function isPrivateUploadName(filename) {
+    return /^(aadharPhoto|paymentScreenshot)-[a-zA-Z0-9._-]+$/.test(filename);
+}
+
+function getSafePrivateUploadPath(filename) {
+    if (!isPrivateUploadName(filename) || path.basename(filename) !== filename) return null;
+    return path.join(PRIVATE_UPLOAD_DIR, filename);
+}
+
+function verifyJwtToken(token) {
+    if (!JWT_SECRET || !token) return null;
+    try {
+        return jwt.verify(token, JWT_SECRET);
+    } catch {
+        return null;
+    }
+}
+
+const verifyAdminJwt = (req, res, next) => {
+    if (!JWT_SECRET) return res.status(503).json({ error: 'Admin authentication is not configured.' });
+    const authHeader = req.headers['authorization'] || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+    const user = verifyJwtToken(token);
+    if (!user || user.role !== 'admin') {
+        return res.status(403).json({ error: 'Invalid or expired admin session.' });
+    }
+    req.user = user;
+    next();
+};
+
+app.get('/uploads/:filename', (req, res) => {
+    const filename = path.basename(req.params.filename);
+    if (filename !== req.params.filename || isPrivateUploadName(filename)) {
+        return res.status(404).json({ error: 'File not found.' });
+    }
+    if (s3Client) {
+        if (!/^[a-zA-Z][a-zA-Z0-9_-]*-\d+-\d+\.(jpg|png|webp|gif)$/i.test(filename)) {
+            return res.status(404).json({ error: 'File not found.' });
+        }
+        return sendStoredUpload(filename, null, res).catch(err => {
+            if (err.name === 'NoSuchKey' || err.$metadata?.httpStatusCode === 404) {
+                return res.status(404).json({ error: 'File not found.' });
+            }
+            console.error('Public upload fetch failed:', err);
+            res.status(500).json({ error: 'Could not load upload.' });
+        });
+    }
+    const candidates = [path.join(UPLOAD_DIR, filename)];
+    if (UPLOAD_DIR !== LEGACY_UPLOAD_DIR) candidates.push(path.join(LEGACY_UPLOAD_DIR, filename));
+    const filePath = candidates.find(candidate => fs.existsSync(candidate));
+    if (!filePath) return res.status(404).json({ error: 'File not found.' });
+    res.sendFile(filePath);
+});
+
+app.get('/api/admin/private-uploads/:filename', verifyAdminJwt, (req, res) => {
+    const filePath = getSafePrivateUploadPath(req.params.filename);
+    if (!filePath || (!s3Client && !fs.existsSync(filePath))) {
+        return res.status(404).json({ error: 'File not found.' });
+    }
+    res.set('Cache-Control', 'private, no-store');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Content-Disposition', 'inline');
+    sendStoredUpload(req.params.filename, filePath, res).catch(err => {
+        if (err.name === 'NoSuchKey' || err.$metadata?.httpStatusCode === 404) {
+            return res.status(404).json({ error: 'File not found.' });
+        }
+        console.error('Admin private upload fetch failed:', err);
+        res.status(500).json({ error: 'Could not load private upload.' });
+    });
+});
+
+app.get('/api/profile/private-uploads/:id/:filename', (req, res) => {
+    const filePath = getSafePrivateUploadPath(req.params.filename);
+    const payload = verifyJwtToken(req.query.token);
+    if (
+        !filePath ||
+        !payload ||
+        payload.scope !== 'private-upload' ||
+        payload.registrantId !== req.params.id ||
+        !mongoose.Types.ObjectId.isValid(req.params.id)
+    ) {
+        return res.status(403).json({ error: 'Private file access denied.' });
+    }
+    Registrant.findById(req.params.id)
+        .select('aadharPhotoUrl paymentScreenshotUrl')
+        .lean()
+        .then(registrant => {
+            const expectedPath = `/uploads/${req.params.filename}`;
+            if (!registrant || ![registrant.aadharPhotoUrl, registrant.paymentScreenshotUrl].includes(expectedPath) || (!s3Client && !fs.existsSync(filePath))) {
+                return res.status(404).json({ error: 'File not found.' });
+            }
+            res.set('Cache-Control', 'private, no-store');
+            res.set('X-Content-Type-Options', 'nosniff');
+            res.set('Content-Disposition', 'inline');
+            sendStoredUpload(req.params.filename, filePath, res).catch(sendErr => {
+                if (sendErr.name === 'NoSuchKey' || sendErr.$metadata?.httpStatusCode === 404) {
+                    return res.status(404).json({ error: 'File not found.' });
+                }
+                console.error('Profile private upload fetch failed:', sendErr);
+                res.status(500).json({ error: 'Could not load private file.' });
+            });
+        })
+        .catch(err => {
+            console.error('Private profile file lookup failed:', err);
+            res.status(500).json({ error: 'Could not load private file.' });
+        });
+});
 // Serve static frontend files from the 'public' directory
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -97,6 +276,9 @@ app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'adm
 app.get('/admin/dashboard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-dashboard2.html')));
 app.get('/auction', (req, res) => res.sendFile(path.join(__dirname, 'public', 'auction-overlay.html')));
 app.get('/projector', (req, res) => res.sendFile(path.join(__dirname, 'public', 'auction-projector.html')));
+app.get('/admin/scorer', (req, res) => res.sendFile(path.join(__dirname, 'public', 'live-scorer.html')));
+app.get('/live-score', (req, res) => res.sendFile(path.join(__dirname, 'public', 'live-scoreboard.html')));
+app.get('/match-overlay', (req, res) => res.sendFile(path.join(__dirname, 'public', 'match-overlay.html')));
 
 // ==========================================
 // 2. DATABASE CONNECTION
@@ -192,24 +374,23 @@ const registrantSchema = new mongoose.Schema({
     jerseySize : { type: String, enum: ['S', 'M', 'L', 'XL','XXL'], default: 'M' },
     soldAt: { type: Date, default: null },
     statusChangedAt: { type: Date, default: null },
-    // pendingEdit: {
-    //     fullName: { type: String },
-    //     photoUrl: { type: String },
-    //     phone: { type: String },
-    //     email: { type: String },
-    //     paymentScreenshotUrl: { type: String },
-    //     maskedAadhaar: { type: String },
-    //     hasPendingChanges: { type: Boolean, default: false }
-    // },
+    pendingEdit: {
+        fullName: { type: String, trim: true },
+        aadhaar: { type: String },
+        hasPendingChanges: { type: Boolean, default: false }
+    },
     createdAt: { type: Date, default: Date.now }
 });
+registrantSchema.index({ auctionStatus: 1, statusChangedAt: -1 });
+registrantSchema.index({ status: 1, role: 1, createdAt: -1 });
+registrantSchema.index({ assignedTeam: 1, auctionStatus: 1 });
+registrantSchema.index({ role: 1, teamName: 1 });
+registrantSchema.index({ createdAt: -1, _id: -1 });
 // Middleware to auto-generate playerId ONLY on document creation
-registrantSchema.pre('validate', function(next) {
+registrantSchema.pre('validate', function() {
     if (this.isNew && !this.playerId) {
-        const randomFourDigits = Math.floor(1000 + Math.random() * 9000);
-        this.playerId = `BGPL-${randomFourDigits}`;
+        this.playerId = `BGPL-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
     }
-    next();
 });
 const noticeSchema = new mongoose.Schema({
     title: { type: String, required: true },
@@ -223,6 +404,11 @@ const matchSchema = new mongoose.Schema({
     teamB: { type: String, required: true },
     venue: { type: String, required: true },
     matchDate: { type: Date, required: true },
+    oversPerInnings: { type: Number, default: 20, min: 1, max: 50 },
+    tossWinner: { type: String, default: '' },
+    tossDecision: { type: String, enum: ['', 'bat', 'bowl'], default: '' },
+    liveScore: { type: mongoose.Schema.Types.Mixed, default: null },
+    scoreRevision: { type: Number, default: 0 },
     status: { type: String, enum: ['Scheduled', 'Live', 'Completed'], default: 'Scheduled' },
     result: { type: String, default: 'TBD' }
 });
@@ -296,10 +482,9 @@ const socialLinkSchema = new mongoose.Schema({
 
 
 
-registrantSchema.pre('save', async function(next) {
-    if (!this.isModified('password')) return next();
+registrantSchema.pre('save', async function() {
+    if (!this.isModified('password')) return;
     this.password = await bcrypt.hash(this.password, 10);
-    next();
 });
 const Rule = mongoose.model('Rule', ruleSchema);
 const About = mongoose.model('About', aboutSchema);
@@ -316,26 +501,17 @@ const SocialLink = mongoose.model('SocialLink', socialLinkSchema);
 // 4. AUTHENTICATION & JWT MIDDLEWARE
 // ==========================================
 
-const verifyAdminJwt = (req, res, next) => {
-    const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1];
-    if (!token) return res.status(403).json({ error: 'Admin access token required.' });
-
-    jwt.verify(token, process.env.JWT_SECRET || 'supersecret_jwt_key', (err, user) => {
-        if (err) return res.status(403).json({ error: 'Invalid or expired session token.' });
-        req.user = user;
-        next();
-    });
-};
-
 // Admin Login Route
-app.post('/api/admin/login', (req, res) => {
+app.post('/api/admin/login', adminLoginLimiter, (req, res) => {
     const { username, pin } = req.body;
-    const expectedUser = process.env.ADMIN_USER || 'admin';
-    const expectedPin = process.env.ADMIN_PLAINTEXT_PIN || 'admin123';
+    const expectedUser = process.env.ADMIN_USER;
+    const expectedPin = process.env.ADMIN_PLAINTEXT_PIN;
 
+    if (!JWT_SECRET || !expectedUser || !expectedPin || JWT_SECRET === 'supersecret_jwt_key') {
+        return res.status(503).json({ error: 'Admin authentication is not configured.' });
+    }
     if (username === expectedUser && pin === expectedPin) {
-        const token = jwt.sign({ role: 'admin' }, process.env.JWT_SECRET || 'supersecret_jwt_key', { expiresIn: '6h' });
+        const token = jwt.sign({ role: 'admin' }, JWT_SECRET, { expiresIn: '6h' });
         return res.json({ success: true, token });
     }
     res.status(401).json({ error: 'Invalid admin credentials.' });
@@ -372,7 +548,9 @@ app.get('/api/public/data', async (req, res) => {
             ];
 
         }
-        const approvedPlayers = await Registrant.find(query).select('-__v');
+        const approvedPlayers = await Registrant.find(query)
+            .select('playerId fullName role age address description status auctionStatus category basePrice soldPrice teamName assignedTeam teamDesignation photoUrl style jerseySize walletBalance soldAt statusChangedAt createdAt')
+            .lean();
         res.json({ notices, matches, prizes, committee, slides, players: approvedPlayers, rules, about });
     } catch (err) {
         res.status(500).json({ error: 'Could not fetch tournament data.' });
@@ -394,7 +572,7 @@ app.get('/api/public/dataall', async (req, res) => {
         const about = await About.findOne() || { title: 'About the League', content: 'The Bamundi Gram Premier League (BGPL) brings together local cricket talent...' };
         const socialLinks = await SocialLink.find({ isActive: true }).sort({ order: 1 }).lean();
         // Build query filter based on request parameter
-        let query = {};
+        let query = { status: 'Approved' };
         if (filter === 'Player') {
             query.role = { $in: ['Player', 'Both'] };
         } else if (filter === 'Owner') {
@@ -408,7 +586,9 @@ app.get('/api/public/dataall', async (req, res) => {
             ];
 
         }
-        let approvedPlayers = await Registrant.find(query).select('-__v').lean();;
+        let approvedPlayers = await Registrant.find(query)
+            .select('playerId fullName role phone email age address description status auctionStatus category basePrice soldPrice teamName assignedTeam teamDesignation photoUrl teamLogoUrl paymentVerified style jerseySize walletBalance soldAt statusChangedAt createdAt')
+            .lean();
         approvedPlayers = approvedPlayers.map((player) => {
         const walletBalance = typeof player.walletBalance === 'number' ? player.walletBalance : 0;
         const spent = (walletBalance!==0) ? Math.max(0, 20000 - walletBalance) : 0;
@@ -433,16 +613,100 @@ const registrationUploads = upload.fields([
 ]);
 
 // --- 1. INITIAL REGISTRATION ROUTE ---
-const REGISTRATION_DEADLINE = new Date('2026-12-18T23:59:59+05:30').getTime();
+const REGISTRATION_DEADLINE = new Date(
+    process.env.REGISTRATION_DEADLINE || '2026-12-18T23:59:59+05:30'
+).getTime();
+if (!Number.isFinite(REGISTRATION_DEADLINE)) {
+    throw new Error('REGISTRATION_DEADLINE must be a valid date.');
+}
 
-function cleanupUploadedFiles(files) {
+async function cleanupUploadedFiles(files) {
     if (!files) return;
-    Object.values(files).flat().forEach(file => {
-        if (file && file.path) {
-            fs.unlink(file.path, () => {});
+    for (const file of Object.values(files).flat()) {
+        if (!file) continue;
+        if (file.path) await fs.promises.unlink(file.path).catch(() => {});
+        if (file.storedRemotely && s3Client) {
+            await s3Client.send(new DeleteObjectCommand({
+                Bucket: process.env.S3_BUCKET,
+                Key: file.filename
+            })).catch(err => console.error('Could not remove failed upload from object storage:', err));
         }
+    }
+}
+
+async function persistUploadedFiles(files) {
+    if (!files || !s3Client) return;
+    const completed = [];
+    try {
+        for (const file of Object.values(files).flat()) {
+            await s3Client.send(new PutObjectCommand({
+                Bucket: process.env.S3_BUCKET,
+                Key: file.filename,
+                Body: fs.createReadStream(file.path),
+                ContentType: file.mimetype
+            }));
+            file.storedRemotely = true;
+            completed.push(file);
+            await fs.promises.unlink(file.path);
+            file.path = null;
+        }
+    } catch (err) {
+        await cleanupUploadedFiles(
+            Object.fromEntries(completed.map((file, index) => [`file-${index}`, [file]]))
+        );
+        throw err;
+    }
+}
+
+async function deleteStoredUpload(filename) {
+    if (!filename || !isPrivateUploadName(filename)) return;
+    if (s3Client) {
+        await s3Client.send(new DeleteObjectCommand({
+            Bucket: process.env.S3_BUCKET,
+            Key: filename
+        }));
+        return;
+    }
+    const filePath = getSafePrivateUploadPath(filename);
+    if (filePath) await fs.promises.unlink(filePath).catch(err => {
+        if (err.code !== 'ENOENT') throw err;
     });
 }
+
+async function sendStoredUpload(filename, localPath, res) {
+    if (!s3Client) {
+        return res.sendFile(localPath);
+    }
+    const object = await s3Client.send(new GetObjectCommand({
+        Bucket: process.env.S3_BUCKET,
+        Key: filename
+    }));
+    res.type(object.ContentType || 'application/octet-stream');
+    if (object.ContentLength) res.set('Content-Length', String(object.ContentLength));
+    object.Body.pipe(res);
+}
+
+async function migrateLegacyPrivateUploads() {
+    if (!s3Client || !fs.existsSync(LEGACY_UPLOAD_DIR)) return;
+    for (const filename of fs.readdirSync(LEGACY_UPLOAD_DIR)) {
+        if (!isPrivateUploadName(filename)) continue;
+        const source = path.join(LEGACY_UPLOAD_DIR, filename);
+        if (!fs.statSync(source).isFile()) continue;
+        await s3Client.send(new PutObjectCommand({
+            Bucket: process.env.S3_BUCKET,
+            Key: filename,
+            Body: fs.createReadStream(source),
+            ContentType: filename.endsWith('.png') ? 'image/png' :
+                filename.endsWith('.webp') ? 'image/webp' :
+                filename.endsWith('.gif') ? 'image/gif' : 'image/jpeg'
+        }));
+        await fs.promises.unlink(source);
+    }
+}
+
+migrateLegacyPrivateUploads().catch(err => {
+    console.error('Private upload migration failed:', err);
+});
 function verifyJwtAsync(token) {
     return new Promise((resolve) => {
         jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
@@ -474,13 +738,14 @@ async function getOptionalAdminFromRequest(req) {
 }
 
 app.post('/api/register', registrationUploads, async (req, res) => {
+    let keepUploadedFiles = false;
     try {
         // 1. Block registration once the deadline has passed
         const adminUser = await getOptionalAdminFromRequest(req);
         const isFromAdmin = Boolean(adminUser);
 
         if (!isFromAdmin && Date.now() >= REGISTRATION_DEADLINE) {
-            cleanupUploadedFiles(req.files);
+            await cleanupUploadedFiles(req.files);
             return res.status(403).json({
                 error: 'Registration time is over. Submissions for BGPL 2027 are now closed.'
             });
@@ -534,14 +799,19 @@ app.post('/api/register', registrationUploads, async (req, res) => {
             walletBalance
         });
 
+        await persistUploadedFiles(req.files);
         await registrant.save();
+        keepUploadedFiles = true;
         res.status(201).json({ success: true, message: 'Registration submitted successfully!' });
     } catch (err) {
+        await cleanupUploadedFiles(req.files);
         console.error("Registration error:", err);
         if (err.code === 11000) {
             return res.status(400).json({ error: 'A record with this phone or email already exists.' });
         }
         res.status(500).json({ error: 'Registration submission failed.' });
+    } finally {
+        if (!keepUploadedFiles) await cleanupUploadedFiles(req.files);
     }
 });
 
@@ -553,8 +823,9 @@ app.post('/api/register/auth', async (req, res) => {
             return res.status(400).json({ error: 'Please provide phone/email and password.' });
         }
 
+        const cleanIdentifier = String(identifier).trim();
         const registrant = await Registrant.findOne({
-            $or: [{ phone: identifier }, { email: identifier }]
+            $or: [{ phone: cleanIdentifier }, { email: cleanIdentifier.toLowerCase() }]
         });
 
         if (!registrant) {
@@ -570,7 +841,14 @@ app.post('/api/register/auth', async (req, res) => {
         const userData = registrant.toObject();
         
         delete userData.password;
-        res.json({ success: true, registrant: userData });
+        const privateUploadToken = JWT_SECRET
+            ? jwt.sign(
+                { scope: 'private-upload', registrantId: String(registrant._id) },
+                JWT_SECRET,
+                { expiresIn: '10m' }
+            )
+            : '';
+        res.json({ success: true, registrant: userData, privateUploadToken });
     } catch (err) {
         res.status(500).json({ error: 'Authentication failed.' });
     }
@@ -578,15 +856,24 @@ app.post('/api/register/auth', async (req, res) => {
 
 // --- 3. SECURE PROFILE UPDATE ROUTE ---
 app.put('/api/register/:id', registrationUploads, async (req, res) => {
+    let keepUploadedFiles = false;
     try {
         const { id } = req.params;
         const { fullName, role, age, phone, email, password, newPassword, teamName, address, aadhaar, description, category, style, jerseySize } = req.body;
-        // Properly parse adminEdit string from FormData to boolean
-        const adminEdit = req.body.adminEdit === 'true' || req.body.adminEdit === true;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            await cleanupUploadedFiles(req.files);
+            return res.status(400).json({ error: 'Invalid registrant ID.' });
+        }
+        const adminUser = await getOptionalAdminFromRequest(req);
+        const requestedAdminEdit = req.body.adminEdit === 'true' || req.body.adminEdit === true;
+        const adminEdit = Boolean(adminUser) && requestedAdminEdit;
         
         const registrant = await Registrant.findById(id);
         if (!registrant) {
             return res.status(404).json({ error: 'Registrant not found.' });
+        }
+        if (!adminEdit && role && role !== registrant.role) {
+            return res.status(403).json({ error: 'Contact an administrator to change your registration role.' });
         }
 
         if (!adminEdit) {
@@ -639,34 +926,36 @@ app.put('/api/register/:id', registrationUploads, async (req, res) => {
             registrant.paymentScreenshotUrl = `/uploads/${req.files['paymentScreenshot'][0].filename}`;
         }
 
+        await persistUploadedFiles(req.files);
         await registrant.save();
+        keepUploadedFiles = true;
         res.json({ success: true, message: 'Profile updated successfully!' });
     } catch (err) {
+        await cleanupUploadedFiles(req.files);
         console.error("Update error:", err);
         res.status(500).json({ error: 'Failed to update profile.' });
+    } finally {
+        if (!keepUploadedFiles) await cleanupUploadedFiles(req.files);
     }
 });
 
 // Self-Service Profile Edit Request (Staged until Admin approval)
 app.post('/api/profile/request-edit', async (req, res) => {
     try {
-        const { phone, fullName, photoUrl, paymentScreenshotUrl, aadhaar } = req.body;
-        if (!phone) return res.status(400).json({ error: 'Phone number is required.' });
+        const { phone, password, fullName, aadhaar } = req.body;
+        if (!phone || !password) return res.status(400).json({ error: 'Phone number and password are required.' });
 
         const registrant = await Registrant.findOne({ phone });
         if (!registrant) return res.status(404).json({ error: 'Profile not found.' });
-
-        let maskedAadhaar = registrant.maskedAadhaar;
-        if (aadhaar && aadhaar.length >= 4) {
-            maskedAadhaar = `XXXX-XXXX-${aadhaar.slice(-4)}`;
+        if (!await bcrypt.compare(String(password), registrant.password)) {
+            return res.status(401).json({ error: 'Incorrect password.' });
         }
-
-        // Store into pendingEdit sub-document queue
+        if (!fullName && !aadhaar) {
+            return res.status(400).json({ error: 'Provide a name or Aadhaar change to submit.' });
+        }
         registrant.pendingEdit = {
-            fullName: fullName || registrant.fullName,
-            photoUrl: photoUrl !== undefined ? photoUrl : registrant.photoUrl,
-            paymentScreenshotUrl: paymentScreenshotUrl !== undefined ? paymentScreenshotUrl : registrant.paymentScreenshotUrl,
-            maskedAadhaar,
+            ...(fullName ? { fullName: String(fullName).trim() } : {}),
+            ...(aadhaar ? { aadhaar: String(aadhaar).trim() } : {}),
             hasPendingChanges: true
         };
 
@@ -682,7 +971,11 @@ app.get('/api/public/config', async (req, res) => {
         const config = await FeeConfig.findOne({ key: 'tournament_settings' }) || {
             playerFee: 200, ownerFee: 2000, bothFee: 2200, upiId: 'bgpl2027@upi', qrCodeUrl: ''
         };
-        res.json(config);
+        const configData = config.toObject ? config.toObject() : config;
+        res.json({
+            ...configData,
+            registrationDeadline: new Date(REGISTRATION_DEADLINE).toISOString()
+        });
     } catch (err) {
         res.status(500).json({ error: 'Could not fetch tournament configuration.' });
     }
@@ -718,7 +1011,7 @@ app.post('/api/admin/rules', verifyAdminJwt, async (req, res) => {
 });
 
 app.put('/api/admin/rules/:id', verifyAdminJwt, async (req, res) => {
-    const updated = await Rule.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const updated = await Rule.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after' });
     res.json({ success: true, updated });
 });
 
@@ -743,10 +1036,93 @@ app.post('/api/admin/about', verifyAdminJwt, async (req, res) => {
 // Get All Registrants
 app.get('/api/admin/registrants', verifyAdminJwt, async (req, res) => {
     try {
-        const registrants = await Registrant.find().sort({ createdAt: -1 });
-        res.json(registrants);
+        const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+        const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+        const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
+        let query = Registrant.find()
+            .select('-password')
+            .sort({ createdAt: -1, _id: -1 });
+        if (hasPagination) query = query.skip((page - 1) * limit).limit(limit);
+        const [registrants, total] = await Promise.all([
+            query.lean(),
+            hasPagination ? Registrant.countDocuments() : Promise.resolve(null)
+        ]);
+        res.json(hasPagination ? {
+            registrants,
+            total,
+            page,
+            limit,
+            pages: Math.ceil(total / limit)
+        } : registrants);
     } catch (err) {
         res.status(500).json({ error: 'Could not fetch registrants list.' });
+    }
+});
+
+app.get('/api/admin/auction-teams', verifyAdminJwt, async (req, res) => {
+    try {
+        const [owners, soldSquads] = await Promise.all([
+            Registrant.find({
+                role: { $in: ['Team Owner', 'Both'] },
+                teamName: { $nin: [null, '', 'None'] }
+            })
+                .select('fullName role status teamName teamLogoUrl walletBalance')
+                .sort({ teamName: 1, createdAt: 1, _id: 1 })
+                .lean(),
+            Registrant.aggregate([
+                {
+                    $match: {
+                        auctionStatus: { $regex: /^sold$/i },
+                        assignedTeam: { $nin: [null, '', 'None'] }
+                    }
+                },
+                {
+                    $group: {
+                        _id: {
+                            $toLower: {
+                                $trim: { input: '$assignedTeam' }
+                            }
+                        },
+                        count: { $sum: 1 }
+                    }
+                }
+            ])
+        ]);
+        res.set('Cache-Control', 'private, no-store');
+        res.json({
+            owners,
+            squadCounts: Object.fromEntries(soldSquads.map(({ _id, count }) => [_id, count]))
+        });
+    } catch (err) {
+        console.error('Admin auction team fetch error:', err);
+        res.status(500).json({ error: 'Could not fetch auction team owners.' });
+    }
+});
+
+app.post('/api/admin/registrants/:id/handle-edits', verifyAdminJwt, async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ error: 'Invalid registrant ID.' });
+    }
+    const { action } = req.body;
+    if (!['approve', 'reject'].includes(action)) {
+        return res.status(400).json({ error: 'Action must be approve or reject.' });
+    }
+    try {
+        const registrant = await Registrant.findById(req.params.id);
+        if (!registrant) return res.status(404).json({ error: 'Registrant not found.' });
+        if (!registrant.pendingEdit?.hasPendingChanges) {
+            return res.status(409).json({ error: 'No pending profile edit exists.' });
+        }
+        if (action === 'approve') {
+            if (registrant.pendingEdit.fullName) registrant.fullName = registrant.pendingEdit.fullName;
+            if (registrant.pendingEdit.aadhaar) registrant.aadhaar = registrant.pendingEdit.aadhaar;
+        }
+        registrant.pendingEdit = undefined;
+        await registrant.save();
+        res.json({ success: true, message: `Profile edit ${action}d successfully.` });
+    } catch (err) {
+        console.error('Profile edit approval failed:', err);
+        res.status(500).json({ error: 'Could not process profile edit.' });
     }
 });
 
@@ -756,7 +1132,7 @@ app.get('/api/admin/registrants', verifyAdminJwt, async (req, res) => {
 // Update Registrant (Approval Status / Auction Prices)
 // app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
 //     try {
-//         const updated = await Registrant.findByIdAndUpdate(req.params.id, req.body, { new: true });
+//         const updated = await Registrant.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after' });
 //         res.json({ success: true, updated });
 //     } catch (err) {
 //         res.status(500).json({ error: 'Failed to update record.' });
@@ -770,7 +1146,7 @@ const toNum = (val) => {
     return Number.isFinite(n) ? n : 0;
 };
 const escapeRegex = (str) => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-async function findTeamOwnerByName(teamName) {
+async function findTeamOwnerByName(teamName, session) {
     const clean = String(teamName || '').trim().replace(/\s+/g, ' ');
     if (!clean || clean.toLowerCase() === 'none') return null;
 
@@ -783,18 +1159,22 @@ async function findTeamOwnerByName(teamName) {
     const regex = new RegExp(`^\\s*${flexiblePattern}\\s*$`, 'i');
 
     // 1. Prefer Approved Team Owner / Both
-    let owner = await Registrant.findOne({
+    let ownerQuery = Registrant.findOne({
         role: { $in: ['Team Owner', 'Both'] },
         status: 'Approved',
         teamName: { $regex: regex }
     });
+    if (session) ownerQuery = ownerQuery.session(session);
+    let owner = await ownerQuery;
 
     // 2. Fallback to any Team Owner / Both matching that teamName
     if (!owner) {
-        owner = await Registrant.findOne({
+        let fallbackQuery = Registrant.findOne({
             role: { $in: ['Team Owner', 'Both'] },
             teamName: { $regex: regex }
         });
+        if (session) fallbackQuery = fallbackQuery.session(session);
+        owner = await fallbackQuery;
     }
 
     return owner;
@@ -895,7 +1275,7 @@ async function findTeamOwnerByName(teamName) {
 //         // Prevent accidentally overwriting walletBalance if a Team Owner ('Both') is being auctioned
 //         delete updatePayload.walletBalance;
 
-//         const updated = await Registrant.findByIdAndUpdate(req.params.id, updatePayload, { new: true });
+//         const updated = await Registrant.findByIdAndUpdate(req.params.id, updatePayload, { returnDocument: 'after' });
 //         res.json({ success: true, updated, message: 'Auction details saved successfully!' });
 //     } catch (err) {
 //         console.error("Auction update error:", err);
@@ -938,7 +1318,7 @@ async function findTeamOwnerByName(teamName) {
 //         }
 
 //         // Perform the update
-//         const updated = await Registrant.findByIdAndUpdate(req.params.id, req.body, { new: true });
+//         const updated = await Registrant.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after' });
 //         res.json({ success: true, updated, message: 'Auction details saved successfully!' });
 //     } catch (err) {
 //         console.error("Auction update error:", err);
@@ -968,19 +1348,29 @@ const MIN_TEAM_SIZE = 14;
 const MIN_PLAYER_BASE_PRICE = 300;
 
 app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ error: 'Invalid registrant ID.' });
+    }
+    const session = await mongoose.startSession();
+    let updated;
     try {
-        const targetPlayer = await Registrant.findById(req.params.id);
-        if (!targetPlayer) {
-            return res.status(404).json({ error: 'Registrant not found.' });
-        }
+        await session.withTransaction(async () => {
+        const targetPlayer = await Registrant.findById(req.params.id).session(session);
+        if (!targetPlayer) throw Object.assign(new Error('Registrant not found.'), { status: 404 });
 
         const nextStatus = req.body.auctionStatus !== undefined
             ? String(req.body.auctionStatus).trim()
             : String(targetPlayer.auctionStatus || '').trim();
 
-        const nextSoldPrice = req.body.soldPrice !== undefined
-            ? Math.max(0, toNum(req.body.soldPrice))
-            : Math.max(0, toNum(targetPlayer.soldPrice));
+        const validStatuses = ['Bidding', 'Sold', 'Unsold'];
+        if (!validStatuses.includes(nextStatus)) {
+            throw Object.assign(new Error('Auction status must be Bidding, Sold, or Unsold.'), { status: 400 });
+        }
+        const rawSoldPrice = req.body.soldPrice !== undefined ? Number(req.body.soldPrice) : toNum(targetPlayer.soldPrice);
+        if (!Number.isFinite(rawSoldPrice) || rawSoldPrice < 0) {
+            throw Object.assign(new Error('Sold price must be a non-negative number.'), { status: 400 });
+        }
+        const nextSoldPrice = rawSoldPrice;
 
         const nextTeam = req.body.assignedTeam !== undefined
             ? normalizeTeamName(req.body.assignedTeam)
@@ -999,16 +1389,18 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
         const hasNextCharge = nextIsSold && Boolean(nextTeam) && nextSoldPrice > 0;
         const shouldCheckReserve = (nextIsSold || nextIsBidding) && Boolean(nextTeam) && nextSoldPrice > 0;
 
-        const prevOwner = hasPrevCharge ? await findTeamOwnerByName(prevTeam) : null;
+        if (nextIsSold && (!nextTeam || nextSoldPrice <= 0)) {
+            throw Object.assign(new Error('A sold player must have a team and a positive sold price.'), { status: 400 });
+        }
+
+        const prevOwner = hasPrevCharge ? await findTeamOwnerByName(prevTeam, session) : null;
         const nextOwner = (hasNextCharge || shouldCheckReserve)
-            ? await findTeamOwnerByName(nextTeam)
+            ? await findTeamOwnerByName(nextTeam, session)
             : null;
 
         // Alert if player is marked Sold/Bidding with a team & price but no matching Team Owner exists
         if ((hasNextCharge || shouldCheckReserve) && !nextOwner) {
-            return res.status(400).json({
-                error: `Team owner not found for team "${nextTeam}". Check that the team name matches the Team Owner's record.`
-            });
+            throw Object.assign(new Error(`Team owner not found for team "${nextTeam}". Check that the team name matches the Team Owner's record.`), { status: 400 });
         }
 
         const sameOwner =
@@ -1029,22 +1421,18 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
                 _id: { $ne: targetPlayer._id },
                 auctionStatus: { $regex: /^sold$/i },
                 assignedTeam: { $regex: new RegExp(`^\\s*${escapedTeam}\\s*$`, 'i') }
-            });
+            }).session(session);
 
             const remainingSlotsNeeded = Math.max(0, MIN_TEAM_SIZE - (currentSoldCount + 1));
             const reservedForRemaining = remainingSlotsNeeded * MIN_PLAYER_BASE_PRICE;
             const maxAllowedBid = Math.max(0, availableForNext - reservedForRemaining);
 
             if (availableForNext < nextSoldPrice) {
-                return res.status(400).json({
-                    error: `Insufficient wallet balance for team "${nextTeam}" (${nextOwner.fullName}). Available: ₹${availableForNext}, Required: ₹${nextSoldPrice}.`
-                });
+                throw Object.assign(new Error(`Insufficient wallet balance for team "${nextTeam}" (${nextOwner.fullName}). Available: ₹${availableForNext}, Required: ₹${nextSoldPrice}.`), { status: 400 });
             }
 
             if (nextSoldPrice > maxAllowedBid) {
-                return res.status(400).json({
-                    error: `Bid blocked for "${nextTeam}". Team has ${currentSoldCount} player(s) and must keep ₹${reservedForRemaining} reserved for ${remainingSlotsNeeded} remaining player(s) (₹${MIN_PLAYER_BASE_PRICE} each to reach ${MIN_TEAM_SIZE}). Available: ₹${availableForNext}, Max allowed bid: ₹${maxAllowedBid}, Attempted: ₹${nextSoldPrice}.`
-                });
+                throw Object.assign(new Error(`Bid blocked for "${nextTeam}". Team has ${currentSoldCount} player(s) and must keep ₹${reservedForRemaining} reserved for ${remainingSlotsNeeded} remaining player(s) (₹${MIN_PLAYER_BASE_PRICE} each to reach ${MIN_TEAM_SIZE}). Available: ₹${availableForNext}, Max allowed bid: ₹${maxAllowedBid}, Attempted: ₹${nextSoldPrice}.`), { status: 400 });
             }
         }
 
@@ -1052,20 +1440,28 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
         if (sameOwner) {
             const netDelta = nextSoldPrice - prevPrice;
             if (netDelta !== 0) {
-                await Registrant.findByIdAndUpdate(nextOwner._id, {
+                const walletUpdate = await Registrant.findOneAndUpdate(
+                    { _id: nextOwner._id, walletBalance: { $gte: netDelta } },
+                    {
                     $inc: { walletBalance: -netDelta }
-                });
+                    },
+                    { returnDocument: 'after', session }
+                );
+                if (!walletUpdate) throw Object.assign(new Error('Team wallet changed while saving the bid. Please retry.'), { status: 409 });
             }
         } else {
             if (prevOwner) {
                 await Registrant.findByIdAndUpdate(prevOwner._id, {
                     $inc: { walletBalance: prevPrice }
-                });
+                }, { session });
             }
             if (hasNextCharge && nextOwner) {
-                await Registrant.findByIdAndUpdate(nextOwner._id, {
-                    $inc: { walletBalance: -nextSoldPrice }
-                });
+                const walletUpdate = await Registrant.findOneAndUpdate(
+                    { _id: nextOwner._id, walletBalance: { $gte: nextSoldPrice } },
+                    { $inc: { walletBalance: -nextSoldPrice } },
+                    { returnDocument: 'after', session }
+                );
+                if (!walletUpdate) throw Object.assign(new Error('Team wallet changed while saving the bid. Please retry.'), { status: 409 });
             }
         }
 
@@ -1081,55 +1477,74 @@ app.put('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
             : (nextIsUnsold ? '' : nextTeam);
 
         const updatePayload = {
-            ...req.body,
             auctionStatus: nextStatus,
             soldPrice: finalSoldPrice,
             assignedTeam: finalAssignedTeam,
             soldAt: nextIsSold ? now : null,
             statusChangedAt: isLiveStatus ? now : targetPlayer.statusChangedAt
         };
-
-        // Prevent accidentally overwriting walletBalance if a Team Owner ('Both') is being auctioned
-        delete updatePayload.walletBalance;
-
-        const updated = await Registrant.findByIdAndUpdate(req.params.id, updatePayload, { new: true });
-        pushLiveAuctionUpdate();
+        if (req.body.status !== undefined) {
+            if (!['Pending', 'Approved', 'Rejected'].includes(req.body.status)) {
+                throw Object.assign(new Error('Registration status is invalid.'), { status: 400 });
+            }
+            updatePayload.status = req.body.status;
+        }
+        if (req.body.paymentVerified !== undefined) {
+            updatePayload.paymentVerified = Boolean(req.body.paymentVerified);
+        }
+        if (req.body.basePrice !== undefined) {
+            const basePrice = Number(req.body.basePrice);
+            if (!Number.isFinite(basePrice) || basePrice < 0) {
+                throw Object.assign(new Error('Base price must be a non-negative number.'), { status: 400 });
+            }
+            updatePayload.basePrice = basePrice;
+        }
+        if (req.body.teamDesignation !== undefined) {
+            updatePayload.teamDesignation = String(req.body.teamDesignation).trim();
+        }
+        updated = await Registrant.findByIdAndUpdate(req.params.id, updatePayload, {
+            returnDocument: 'after',
+            runValidators: true,
+            session
+        }).select('-password');
+        });
+        await pushLiveAuctionUpdate();
         res.json({ success: true, updated, message: 'Auction details saved successfully!' });
     } catch (err) {
         console.error("Auction update error:", err);
-        res.status(500).json({ error: err.message || 'Failed to update record.' });
+        res.status(err.status || 500).json({ error: err.message || 'Failed to update record.' });
+    } finally {
+        await session.endSession();
     }
 });
 
 app.delete('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ error: 'Invalid registrant ID.' });
+    }
+    const session = await mongoose.startSession();
     try {
-        const registrant = await Registrant.findById(req.params.id);
-        if (!registrant) {
-            return res.status(404).json({ error: 'Registrant not found.' });
-        }
+        await session.withTransaction(async () => {
+        const registrant = await Registrant.findById(req.params.id).session(session);
+        if (!registrant) throw Object.assign(new Error('Registrant not found.'), { status: 404 });
 
         // Scenario 1: Deleting a Player -> Refund sold price to team owner's wallet
-        if (registrant.role === 'Player') {
+        if (registrant.role === 'Player' || registrant.role === 'Both') {
             const soldPrice = Number(registrant.soldPrice) || 0;
             const assignedTeam = registrant.assignedTeam ? registrant.assignedTeam.trim() : '';
 
             if (assignedTeam && soldPrice > 0) {
-                // Find the owner of this team
+                const escapedTeam = escapeRegex(assignedTeam);
                 const teamOwner = await Registrant.findOne({
                     role: { $in: ['Team Owner', 'Both'] },
-                    teamName: { $regex: new RegExp(`^${assignedTeam}$`, 'i') }
-                });
+                    teamName: { $regex: new RegExp(`^\\s*${escapedTeam}\\s*$`, 'i') }
+                }).session(session);
 
                 if (teamOwner) {
-                    const currentBalance = teamOwner.walletBalance 
-                        ? (typeof teamOwner.walletBalance.toNumber === 'function' ? teamOwner.walletBalance.toNumber() : Number(teamOwner.walletBalance)) 
-                        : 0;
-
-                    // Refund the sold price back to the team owner's wallet
-                    // Refund the sold price and cap it strictly at the 25,000 maximum limit
-                    const totalBalance = currentBalance + soldPrice;
-                    teamOwner.walletBalance = Math.min(20000, totalBalance);
-                    await teamOwner.save();
+                    const currentBalance = toNum(teamOwner.walletBalance);
+                    await Registrant.findByIdAndUpdate(teamOwner._id, {
+                        $set: { walletBalance: Math.min(20000, currentBalance + soldPrice) }
+                    }, { session });
                 }
             }
         }
@@ -1138,27 +1553,32 @@ app.delete('/api/admin/registrant/:id', verifyAdminJwt, async (req, res) => {
         if ((registrant.role === 'Team Owner' || registrant.role === 'Both') && registrant.teamName) {
             const teamName = registrant.teamName.trim();
             if (teamName) {
+                const escapedTeam = escapeRegex(teamName);
                 await Registrant.updateMany(
-                    { assignedTeam: { $regex: new RegExp(`^${teamName}$`, 'i') } },
+                    { assignedTeam: { $regex: new RegExp(`^\\s*${escapedTeam}\\s*$`, 'i') } },
                     {
                         $set: {
                             assignedTeam: '',
                             soldPrice: 0,
-                            auctionStatus: 'Unsold', // Or whatever your default status is for available players
+                            auctionStatus: 'Unsold',
                             teamDesignation: ''
                         }
-                    }
+                    },
+                    { session }
                 );
             }
         }
 
-        // Delete the registrant record
-        await Registrant.findByIdAndDelete(req.params.id);
+        await Registrant.findByIdAndDelete(req.params.id, { session });
+        });
 
+        await pushLiveAuctionUpdate();
         res.json({ success: true, message: 'Registrant deleted and related records updated successfully.' });
     } catch (err) {
         console.error("Delete error:", err);
-        res.status(500).json({ error: 'Failed to delete record.' });
+        res.status(err.status || 500).json({ error: err.message || 'Failed to delete record.' });
+    } finally {
+        await session.endSession();
     }
 });
 // Manage Notices CRUD
@@ -1174,16 +1594,639 @@ app.delete('/api/admin/notices/:id', verifyAdminJwt, async (req, res) => {
 });
 
 // Manage Matches CRUD
+function cleanMatchPlayer(player) {
+    if (!player || typeof player !== 'object') return null;
+    const name = String(player.name || '').trim().slice(0, 80);
+    const id = String(player.id || '').trim().slice(0, 80);
+    if (!name || !id) return null;
+    return { id, name, playerId: String(player.playerId || '').trim().slice(0, 40) };
+}
+
+function getInningsSummary(innings) {
+    const batters = new Map((innings.battingPlayers || []).map(player => [player.id, {
+        id: player.id, name: player.name, runs: 0, balls: 0, fours: 0, sixes: 0, out: false, dismissal: ''
+    }]));
+    const bowlers = new Map((innings.bowlingPlayers || []).map(player => [player.id, {
+        id: player.id, name: player.name, balls: 0, runs: 0, wickets: 0, wides: 0, noBalls: 0
+    }]));
+    const extras = { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0 };
+    let runs = 0;
+    let wickets = 0;
+    let legalBalls = 0;
+    const fallOfWickets = [];
+    const deliveries = Array.isArray(innings.deliveries) ? innings.deliveries : [];
+
+    for (const delivery of deliveries) {
+        const batterId = delivery.strikerId;
+        if (!batters.has(batterId)) {
+            batters.set(batterId, {
+                id: batterId,
+                name: delivery.strikerName,
+                runs: 0,
+                balls: 0,
+                fours: 0,
+                sixes: 0,
+                out: false,
+                dismissal: ''
+            });
+        }
+        const batter = batters.get(batterId);
+        const batterRuns = Number(delivery.batterRuns) || 0;
+        const extraRuns = Number(delivery.extrasRuns) || 0;
+        const totalRuns = batterRuns + extraRuns;
+        runs += totalRuns;
+        batter.runs += batterRuns;
+        if (delivery.extrasType !== 'wide') batter.balls += 1;
+        if (batterRuns === 4) batter.fours += 1;
+        if (batterRuns === 6) batter.sixes += 1;
+
+        if (delivery.extrasType === 'wide') extras.wides += extraRuns;
+        if (delivery.extrasType === 'no-ball') extras.noBalls += extraRuns;
+        if (delivery.extrasType === 'bye') extras.byes += extraRuns;
+        if (delivery.extrasType === 'leg-bye') extras.legByes += extraRuns;
+
+        const bowlerId = delivery.bowlerId;
+        if (!bowlers.has(bowlerId)) {
+            bowlers.set(bowlerId, {
+                id: bowlerId,
+                name: delivery.bowlerName,
+                balls: 0,
+                runs: 0,
+                wickets: 0,
+                wides: 0,
+                noBalls: 0
+            });
+        }
+        const bowler = bowlers.get(bowlerId);
+        if (delivery.legalBall) bowler.balls += 1;
+        const bowlerConcededExtras = ['bye', 'leg-bye'].includes(delivery.extrasType) ? 0 : extraRuns;
+        bowler.runs += batterRuns + bowlerConcededExtras;
+        if (delivery.extrasType === 'wide') bowler.wides += extraRuns;
+        if (delivery.extrasType === 'no-ball') bowler.noBalls += extraRuns;
+
+        if (delivery.wicketType) {
+            const outBatter = batters.get(delivery.playerOutId);
+            if (outBatter) {
+                outBatter.out = delivery.wicketType.toLowerCase() !== 'retired hurt';
+                outBatter.dismissal = delivery.wicketType;
+            }
+            if (delivery.wicketType.toLowerCase() !== 'retired hurt') {
+                wickets += 1;
+                if (!['run out', 'retired out', 'obstructing the field'].includes(delivery.wicketType.toLowerCase())) {
+                    bowler.wickets += 1;
+                }
+                fallOfWickets.push({
+                    score: runs,
+                    wickets,
+                    player: delivery.playerOutName,
+                    over: `${delivery.overNumber}.${delivery.ballNumber}`
+                });
+            }
+        }
+        if (delivery.legalBall) legalBalls += 1;
+    }
+
+    const legalInCurrentOver = legalBalls % 6;
+    const currentOverNumber = Math.floor(legalBalls / 6) + 1;
+    const currentOver = deliveries
+        .filter(delivery => delivery.overNumber === currentOverNumber)
+        .map(delivery => delivery.display);
+    const totalOvers = Math.floor(legalBalls / 6);
+    const overs = `${totalOvers}.${legalInCurrentOver}`;
+
+    return {
+        runs,
+        wickets,
+        legalBalls,
+        overs,
+        runRate: legalBalls ? Number((runs / (legalBalls / 6)).toFixed(2)) : 0,
+        extras,
+        batters: [...batters.values()],
+        bowlers: [...bowlers.values()],
+        currentOver,
+        fallOfWickets,
+        deliveries: deliveries.map(({ stateBefore, ...delivery }) => delivery)
+    };
+}
+
+function toPublicMatchScore(match) {
+    const innings = (match.liveScore?.innings || []).map((item, index) => ({
+        number: index + 1,
+        battingTeam: item.battingTeam,
+        bowlingTeam: item.bowlingTeam,
+        striker: item.striker || null,
+        nonStriker: item.nonStriker || null,
+        bowler: item.bowler || null,
+        startedAt: item.startedAt,
+        completed: Boolean(item.completedAt),
+        score: getInningsSummary(item)
+    }));
+    const first = innings[0];
+    const second = innings[1];
+    const target = first ? first.score.runs + 1 : null;
+    let chase = null;
+    if (second && target !== null) {
+        const runsNeeded = Math.max(0, target - second.score.runs);
+        const ballsRemaining = Math.max(0, (Number(match.oversPerInnings) || 20) * 6 - second.score.legalBalls);
+        const wicketsRemaining = Math.max(0, 10 - second.score.wickets);
+        chase = {
+            target,
+            runsNeeded,
+            ballsRemaining,
+            wicketsRemaining,
+            requiredRunRate: ballsRemaining ? Number((runsNeeded / (ballsRemaining / 6)).toFixed(2)) : 0
+        };
+    }
+    return {
+        id: String(match._id),
+        teamA: match.teamA,
+        teamB: match.teamB,
+        venue: match.venue,
+        matchDate: match.matchDate,
+        status: match.status,
+        result: match.result,
+        oversPerInnings: Number(match.oversPerInnings) || 20,
+        tossWinner: match.tossWinner || '',
+        tossDecision: match.tossDecision || '',
+        revision: Number(match.scoreRevision) || 0,
+        updatedAt: match.liveScore?.updatedAt || null,
+        innings,
+        currentInnings: innings.find(item => !item.completed) || innings[innings.length - 1] || null,
+        chase
+    };
+}
+
+const liveMatchClients = new Map();
+
+function broadcastLiveMatchUpdate(matchScore) {
+    const clients = liveMatchClients.get(matchScore.id);
+    if (!clients) return;
+    const message = `data: ${JSON.stringify(matchScore)}\n\n`;
+    for (const client of clients) {
+        try {
+            client.write(message);
+        } catch {
+            clients.delete(client);
+        }
+    }
+}
+
+async function persistLiveMatch(match, nextLiveScore, status = match.status, result = match.result) {
+    nextLiveScore.updatedAt = new Date();
+    const updated = await Match.findOneAndUpdate(
+        {
+            _id: match._id,
+            $or: [
+                { scoreRevision: match.scoreRevision || 0 },
+                { scoreRevision: { $exists: false } }
+            ]
+        },
+        {
+            $set: { liveScore: nextLiveScore, status, result },
+            $inc: { scoreRevision: 1 }
+        },
+        { returnDocument: 'after', runValidators: true }
+    );
+    if (!updated) {
+        const conflict = new Error('This score changed in another scorer session. Refresh the match and try again.');
+        conflict.status = 409;
+        throw conflict;
+    }
+    const payload = toPublicMatchScore(updated);
+    broadcastLiveMatchUpdate(payload);
+    return payload;
+}
+
+app.get('/api/admin/matches', verifyAdminJwt, async (req, res) => {
+    try {
+        const matches = await Match.find().sort({ matchDate: -1, _id: -1 }).lean();
+        res.set('Cache-Control', 'private, no-store');
+        res.json({ matches: matches.map(match => toPublicMatchScore(match)) });
+    } catch (err) {
+        console.error('Admin matches fetch error:', err);
+        res.status(500).json({ error: 'Could not load matches.' });
+    }
+});
+
+app.get('/api/admin/matches/:id/scoring-players', verifyAdminJwt, async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid match ID.' });
+    try {
+        const match = await Match.findById(req.params.id).select('teamA teamB').lean();
+        if (!match) return res.status(404).json({ error: 'Match not found.' });
+        const players = await Registrant.find({
+            status: 'Approved',
+            role: { $in: ['Player', 'Both'] }
+        })
+            .select('playerId fullName role assignedTeam teamName photoUrl')
+            .sort({ fullName: 1 })
+            .lean();
+        const teamPlayers = teamName => players
+            .filter(player => String(player.assignedTeam || '').trim().toLowerCase() === teamName.toLowerCase())
+            .map(player => ({
+                id: String(player._id),
+                playerId: player.playerId || '',
+                name: player.fullName,
+                photoUrl: player.photoUrl || '',
+                team: teamName
+            }));
+        res.set('Cache-Control', 'private, no-store');
+        res.json({
+            teamA: match.teamA,
+            teamB: match.teamB,
+            playersA: teamPlayers(match.teamA),
+            playersB: teamPlayers(match.teamB)
+        });
+    } catch (err) {
+        console.error('Scoring roster fetch error:', err);
+        res.status(500).json({ error: 'Could not load player roster.' });
+    }
+});
+
+app.get('/api/admin/matches/:id/score', verifyAdminJwt, async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid match ID.' });
+    try {
+        const match = await Match.findById(req.params.id).lean();
+        if (!match) return res.status(404).json({ error: 'Match not found.' });
+        res.set('Cache-Control', 'private, no-store');
+        res.json(toPublicMatchScore(match));
+    } catch (err) {
+        console.error('Admin match score fetch error:', err);
+        res.status(500).json({ error: 'Could not load match score.' });
+    }
+});
+
+app.get('/api/public/matches', async (req, res) => {
+    try {
+        const matches = await Match.find().sort({ status: 1, matchDate: -1 }).lean();
+        res.set('Cache-Control', 'no-store');
+        res.json({ matches: matches.map(match => toPublicMatchScore(match)) });
+    } catch (err) {
+        console.error('Public matches fetch error:', err);
+        res.status(500).json({ error: 'Could not load match scores.' });
+    }
+});
+
+app.get('/api/public/matches/:id/score', async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid match ID.' });
+    try {
+        const match = await Match.findById(req.params.id).lean();
+        if (!match) return res.status(404).json({ error: 'Match not found.' });
+        res.set('Cache-Control', 'no-store');
+        res.json(toPublicMatchScore(match));
+    } catch (err) {
+        console.error('Public match score fetch error:', err);
+        res.status(500).json({ error: 'Could not load match score.' });
+    }
+});
+
+app.get('/api/public/matches/:id/stream', async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).end();
+    try {
+        const match = await Match.findById(req.params.id).lean();
+        if (!match) return res.status(404).end();
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('Connection', 'keep-alive');
+        res.setHeader('X-Accel-Buffering', 'no');
+        res.flushHeaders?.();
+        const matchId = String(match._id);
+        if (!liveMatchClients.has(matchId)) liveMatchClients.set(matchId, new Set());
+        const clients = liveMatchClients.get(matchId);
+        clients.add(res);
+        res.write(`data: ${JSON.stringify(toPublicMatchScore(match))}\n\n`);
+        const keepAlive = setInterval(() => res.write(': ping\n\n'), 20000);
+        req.on('close', () => {
+            clearInterval(keepAlive);
+            clients.delete(res);
+            if (!clients.size) liveMatchClients.delete(matchId);
+        });
+    } catch (err) {
+        console.error('Live match stream setup failed:', err);
+        if (!res.headersSent) res.status(500).end();
+    }
+});
+
 app.post('/api/admin/matches', verifyAdminJwt, async (req, res) => {
     try {
+        const oversPerInnings = Number(req.body.oversPerInnings) || 20;
+        if (
+            !String(req.body.teamA || '').trim() ||
+            !String(req.body.teamB || '').trim() ||
+            String(req.body.teamA).trim().toLowerCase() === String(req.body.teamB).trim().toLowerCase()
+        ) {
+            return res.status(400).json({ error: 'Select two different teams for the match.' });
+        }
+        if (!Number.isInteger(oversPerInnings) || oversPerInnings < 1 || oversPerInnings > 50) {
+            return res.status(400).json({ error: 'Overs per innings must be a whole number between 1 and 50.' });
+        }
         const match = new Match({
-            ...req.body,
-            status: req.body.status || 'Scheduled'
+            teamA: String(req.body.teamA || '').trim(),
+            teamB: String(req.body.teamB || '').trim(),
+            venue: String(req.body.venue || '').trim(),
+            matchDate: req.body.matchDate,
+            oversPerInnings,
+            status: 'Scheduled'
         });
         await match.save();
         res.status(201).json({ success: true, match });
     } catch (err) {
         res.status(400).json({ error: err.message || 'Failed to schedule match.' });
+    }
+});
+
+app.put('/api/admin/matches/:id/score-settings', verifyAdminJwt, async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid match ID.' });
+    const overs = Number(req.body.oversPerInnings);
+    const tossWinner = String(req.body.tossWinner || '').trim();
+    const tossDecision = String(req.body.tossDecision || '').trim();
+    try {
+        const match = await Match.findById(req.params.id);
+        if (!match) return res.status(404).json({ error: 'Match not found.' });
+        if (!Number.isInteger(overs) || overs < 1 || overs > 50) {
+            return res.status(400).json({ error: 'Overs per innings must be a whole number between 1 and 50.' });
+        }
+        if (match.liveScore?.innings?.length && (
+            overs !== (Number(match.oversPerInnings) || 20) ||
+            tossWinner !== (match.tossWinner || '') ||
+            tossDecision !== (match.tossDecision || '')
+        )) {
+            return res.status(409).json({ error: 'Overs and toss settings are locked after an innings starts.' });
+        }
+        if (tossWinner && ![match.teamA, match.teamB].includes(tossWinner)) {
+            return res.status(400).json({ error: 'Toss winner must be one of the match teams.' });
+        }
+        if (tossDecision && !['bat', 'bowl'].includes(tossDecision)) {
+            return res.status(400).json({ error: 'Toss decision must be bat or bowl.' });
+        }
+        match.oversPerInnings = overs;
+        match.tossWinner = tossWinner;
+        match.tossDecision = tossDecision;
+        await match.save();
+        res.json({ success: true, match: toPublicMatchScore(match) });
+    } catch (err) {
+        console.error('Score settings update failed:', err);
+        res.status(500).json({ error: 'Could not save score settings.' });
+    }
+});
+
+app.post('/api/admin/matches/:id/score/start-innings', verifyAdminJwt, async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid match ID.' });
+    try {
+        const match = await Match.findById(req.params.id);
+        if (!match) return res.status(404).json({ error: 'Match not found.' });
+        if (match.status === 'Completed') return res.status(409).json({ error: 'This match is already completed.' });
+        const score = match.liveScore ? structuredClone(match.liveScore) : { innings: [] };
+        const previous = score.innings[score.innings.length - 1];
+        if (previous && !previous.completedAt) {
+            return res.status(409).json({ error: 'Complete the current innings before starting the next one.' });
+        }
+        if (score.innings.length >= 2) return res.status(409).json({ error: 'Both innings have already been started.' });
+
+        const battingTeam = String(req.body.battingTeam || '').trim();
+        const bowlingTeam = battingTeam === match.teamA ? match.teamB : battingTeam === match.teamB ? match.teamA : '';
+        if (!bowlingTeam) return res.status(400).json({ error: 'Select one of the scheduled teams to bat.' });
+        if (score.innings.length === 1 && battingTeam === score.innings[0].battingTeam) {
+            return res.status(400).json({ error: 'The other team must bat in the second innings.' });
+        }
+        const striker = cleanMatchPlayer(req.body.striker);
+        const nonStriker = cleanMatchPlayer(req.body.nonStriker);
+        const bowler = cleanMatchPlayer(req.body.bowler);
+        if (!striker || !nonStriker || !bowler) {
+            return res.status(400).json({ error: 'Choose or enter both opening batters and an opening bowler.' });
+        }
+        if (striker.id === nonStriker.id) return res.status(400).json({ error: 'Opening batters must be different players.' });
+        score.innings.push({
+            battingTeam,
+            bowlingTeam,
+            startedAt: new Date(),
+            completedAt: null,
+            striker,
+            nonStriker,
+            bowler,
+            battingPlayers: [striker, nonStriker],
+            bowlingPlayers: [bowler],
+            deliveries: []
+        });
+        const payload = await persistLiveMatch(match, score, 'Live', 'TBD');
+        res.status(201).json({ success: true, match: payload });
+    } catch (err) {
+        console.error('Start innings failed:', err);
+        res.status(err.status || 500).json({ error: err.message || 'Could not start innings.' });
+    }
+});
+
+app.put('/api/admin/matches/:id/score/active-players', verifyAdminJwt, async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid match ID.' });
+    try {
+        const match = await Match.findById(req.params.id);
+        if (!match?.liveScore?.innings?.length) return res.status(409).json({ error: 'Start an innings before changing active players.' });
+        const score = structuredClone(match.liveScore);
+        const innings = score.innings[score.innings.length - 1];
+        if (innings.completedAt) return res.status(409).json({ error: 'The current innings is complete.' });
+        const striker = cleanMatchPlayer(req.body.striker);
+        const nonStriker = cleanMatchPlayer(req.body.nonStriker);
+        const bowler = cleanMatchPlayer(req.body.bowler);
+        if (!striker || !nonStriker || !bowler) return res.status(400).json({ error: 'Choose both active batters and the current bowler.' });
+        if (striker.id === nonStriker.id) return res.status(400).json({ error: 'The active batters must be different players.' });
+        const summary = getInningsSummary(innings);
+        for (const player of [striker, nonStriker]) {
+            const dismissal = summary.batters.find(batter => batter.id === player.id);
+            if (dismissal?.out && dismissal.dismissal.toLowerCase() !== 'retired hurt') {
+                return res.status(400).json({ error: `${player.name} has already been dismissed in this innings.` });
+            }
+        }
+        const bowlingLimit = Math.ceil((Number(match.oversPerInnings) || 20) / 5) * 6;
+        const bowlerFigures = summary.bowlers.find(item => item.id === bowler.id);
+        if ((bowlerFigures?.balls || 0) >= bowlingLimit) {
+            return res.status(400).json({ error: `${bowler.name} has reached the maximum overs allowed.` });
+        }
+        if (summary.legalBalls > 0 && summary.legalBalls % 6 === 0) {
+            const previousLegalBall = [...innings.deliveries].reverse().find(delivery => delivery.legalBall);
+            if (previousLegalBall?.bowlerId === bowler.id) {
+                return res.status(400).json({ error: 'A bowler cannot bowl consecutive overs.' });
+            }
+        }
+        innings.striker = striker;
+        innings.nonStriker = nonStriker;
+        innings.bowler = bowler;
+        for (const player of [striker, nonStriker]) {
+            if (!innings.battingPlayers.some(existing => existing.id === player.id)) innings.battingPlayers.push(player);
+        }
+        if (!innings.bowlingPlayers.some(existing => existing.id === bowler.id)) innings.bowlingPlayers.push(bowler);
+        const payload = await persistLiveMatch(match, score);
+        res.json({ success: true, match: payload });
+    } catch (err) {
+        console.error('Active player update failed:', err);
+        res.status(err.status || 500).json({ error: err.message || 'Could not update active players.' });
+    }
+});
+
+app.post('/api/admin/matches/:id/score/deliveries', verifyAdminJwt, async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid match ID.' });
+    try {
+        const match = await Match.findById(req.params.id);
+        if (!match?.liveScore?.innings?.length) return res.status(409).json({ error: 'Start an innings before recording a delivery.' });
+        const score = structuredClone(match.liveScore);
+        const innings = score.innings[score.innings.length - 1];
+        if (innings.completedAt) return res.status(409).json({ error: 'The current innings is complete.' });
+        const striker = innings.striker;
+        const nonStriker = innings.nonStriker;
+        const bowler = innings.bowler;
+        if (!striker || !nonStriker || !bowler) return res.status(409).json({ error: 'Set both active batters and the bowler before scoring.' });
+        const batterRuns = Number(req.body.batterRuns);
+        const extrasType = String(req.body.extrasType || '').trim().toLowerCase();
+        const extrasRuns = Number(req.body.extrasRuns || 0);
+        const wicketType = String(req.body.wicketType || '').trim();
+        const playerOutId = String(req.body.playerOutId || striker.id);
+        const allowedExtras = ['', 'wide', 'no-ball', 'bye', 'leg-bye'];
+        const allowedWickets = ['', 'bowled', 'caught', 'lbw', 'run out', 'stumped', 'hit wicket', 'retired hurt', 'retired out', 'obstructing the field'];
+        if (!Number.isInteger(batterRuns) || batterRuns < 0 || batterRuns > 36) {
+            return res.status(400).json({ error: 'Batter runs must be a whole number from 0 to 36.' });
+        }
+        if (!allowedExtras.includes(extrasType) || !Number.isInteger(extrasRuns) || extrasRuns < 0 || extrasRuns > 36) {
+            return res.status(400).json({ error: 'Invalid extras type or extras amount.' });
+        }
+        if ((extrasType === 'wide' || extrasType === 'no-ball') && extrasRuns < 1) {
+            return res.status(400).json({ error: 'A wide or no-ball must include at least one penalty run.' });
+        }
+        if (!extrasType && extrasRuns !== 0) {
+            return res.status(400).json({ error: 'Choose an extras type before adding extra runs.' });
+        }
+        if (['wide', 'bye', 'leg-bye'].includes(extrasType) && batterRuns !== 0) {
+            return res.status(400).json({ error: 'Runs from wides, byes, and leg byes cannot be credited to the batter.' });
+        }
+        if (!allowedWickets.includes(wicketType.toLowerCase())) {
+            return res.status(400).json({ error: 'Select a valid dismissal type.' });
+        }
+        if (extrasType === 'no-ball' && ['bowled', 'caught', 'lbw', 'stumped', 'hit wicket'].includes(wicketType.toLowerCase())) {
+            return res.status(400).json({ error: 'That dismissal is not valid from a no-ball.' });
+        }
+        if (wicketType && ![striker.id, nonStriker.id].includes(playerOutId)) {
+            return res.status(400).json({ error: 'The dismissed player must be one of the active batters.' });
+        }
+        const legalBall = !['wide', 'no-ball'].includes(extrasType);
+        const totalRuns = batterRuns + extrasRuns;
+        const legalBallsBefore = getInningsSummary(innings).legalBalls;
+        if (legalBallsBefore >= (Number(match.oversPerInnings) || 20) * 6) {
+            return res.status(409).json({ error: 'The innings has reached its over limit.' });
+        }
+        const display = wicketType && wicketType.toLowerCase() !== 'retired hurt'
+            ? 'W'
+            : wicketType
+                ? 'RH'
+            : extrasType === 'wide'
+                ? `${totalRuns}Wd`
+                : extrasType === 'no-ball'
+                    ? `${totalRuns}Nb`
+                    : extrasType === 'bye'
+                        ? `${totalRuns}B`
+                        : extrasType === 'leg-bye'
+                            ? `${totalRuns}Lb`
+                            : String(totalRuns);
+        const stateBefore = {
+            striker: structuredClone(striker),
+            nonStriker: structuredClone(nonStriker),
+            bowler: structuredClone(bowler)
+        };
+        innings.deliveries.push({
+            strikerId: striker.id,
+            strikerName: striker.name,
+            bowlerId: bowler.id,
+            bowlerName: bowler.name,
+            batterRuns,
+            extrasType,
+            extrasRuns,
+            totalRuns,
+            legalBall,
+            wicketType,
+            playerOutId: wicketType ? playerOutId : '',
+            playerOutName: wicketType ? (playerOutId === striker.id ? striker.name : nonStriker.name) : '',
+            overNumber: Math.floor(legalBallsBefore / 6) + 1,
+            ballNumber: legalBall ? legalBallsBefore % 6 + 1 : legalBallsBefore % 6,
+            display,
+            stateBefore
+        });
+        if (totalRuns % 2 === 1) {
+            [innings.striker, innings.nonStriker] = [innings.nonStriker, innings.striker];
+        }
+        const legalBallsAfter = legalBallsBefore + (legalBall ? 1 : 0);
+        if (legalBall && legalBallsAfter % 6 === 0) {
+            [innings.striker, innings.nonStriker] = [innings.nonStriker, innings.striker];
+            innings.bowler = null;
+        }
+        if (wicketType) {
+            if (playerOutId === innings.striker.id) innings.striker = null;
+            else innings.nonStriker = null;
+        }
+        const summary = getInningsSummary(innings);
+        if (summary.wickets >= 10 || legalBallsAfter >= (Number(match.oversPerInnings) || 20) * 6) {
+            innings.completedAt = new Date();
+            innings.striker = null;
+            innings.nonStriker = null;
+            innings.bowler = null;
+        }
+        const payload = await persistLiveMatch(match, score);
+        res.status(201).json({ success: true, match: payload, delivery: innings.deliveries[innings.deliveries.length - 1] });
+    } catch (err) {
+        console.error('Delivery recording failed:', err);
+        res.status(err.status || 500).json({ error: err.message || 'Could not record delivery.' });
+    }
+});
+
+app.post('/api/admin/matches/:id/score/undo', verifyAdminJwt, async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid match ID.' });
+    try {
+        const match = await Match.findById(req.params.id);
+        if (!match?.liveScore?.innings?.length) return res.status(409).json({ error: 'There is no delivery to undo.' });
+        const score = structuredClone(match.liveScore);
+        const innings = score.innings[score.innings.length - 1];
+        const delivery = innings.deliveries.pop();
+        if (!delivery) return res.status(409).json({ error: 'There is no delivery to undo.' });
+        innings.striker = delivery.stateBefore.striker;
+        innings.nonStriker = delivery.stateBefore.nonStriker;
+        innings.bowler = delivery.stateBefore.bowler;
+        innings.completedAt = null;
+        const payload = await persistLiveMatch(match, score, 'Live', 'TBD');
+        res.json({ success: true, match: payload });
+    } catch (err) {
+        console.error('Delivery undo failed:', err);
+        res.status(err.status || 500).json({ error: err.message || 'Could not undo delivery.' });
+    }
+});
+
+app.post('/api/admin/matches/:id/score/complete-innings', verifyAdminJwt, async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid match ID.' });
+    try {
+        const match = await Match.findById(req.params.id);
+        if (!match?.liveScore?.innings?.length) return res.status(409).json({ error: 'No innings has been started.' });
+        const score = structuredClone(match.liveScore);
+        const innings = score.innings[score.innings.length - 1];
+        if (innings.completedAt) return res.status(409).json({ error: 'The innings is already complete.' });
+        innings.completedAt = new Date();
+        innings.striker = null;
+        innings.nonStriker = null;
+        innings.bowler = null;
+        const payload = await persistLiveMatch(match, score);
+        res.json({ success: true, match: payload });
+    } catch (err) {
+        console.error('Complete innings failed:', err);
+        res.status(err.status || 500).json({ error: err.message || 'Could not complete innings.' });
+    }
+});
+
+app.post('/api/admin/matches/:id/score/complete-match', verifyAdminJwt, async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid match ID.' });
+    try {
+        const match = await Match.findById(req.params.id);
+        if (!match) return res.status(404).json({ error: 'Match not found.' });
+        if (!match.liveScore?.innings?.length) return res.status(409).json({ error: 'Score at least one innings before completing the match.' });
+        const result = String(req.body.result || '').trim().slice(0, 200);
+        if (!result) return res.status(400).json({ error: 'Enter the match result before completing it.' });
+        const payload = await persistLiveMatch(match, structuredClone(match.liveScore), 'Completed', result);
+        res.json({ success: true, match: payload });
+    } catch (err) {
+        console.error('Complete match failed:', err);
+        res.status(err.status || 500).json({ error: err.message || 'Could not complete match.' });
     }
 });
 
@@ -1348,7 +2391,7 @@ app.post('/api/admin/config', verifyAdminJwt, upload.single('qrCodeFile'), async
         await FeeConfig.findOneAndUpdate(
             { key: 'tournament_settings' },
             updateData,
-            { upsert: true, new: true }
+            { upsert: true, returnDocument: 'after' }
         );
 
         res.json({ message: 'Tournament settings updated successfully!' });
@@ -1451,7 +2494,7 @@ app.put('/api/admin/social-links', verifyAdminJwt, async (req, res) => {
                     ...(entry.isActive !== undefined ? { isActive: Boolean(entry.isActive) } : {}),
                     ...(entry.order !== undefined ? { order: Number(entry.order) || 0 } : {})
                 },
-                { new: true, upsert: true, runValidators: true }
+                { returnDocument: 'after', upsert: true, runValidators: true }
             );
 
             savedLinks.push(doc);
@@ -1471,70 +2514,67 @@ app.put('/api/admin/social-links', verifyAdminJwt, async (req, res) => {
 
 // Public Live Auction State for OBS Overlay
 
+let auctionRosterCache = null;
+let auctionRosterCacheExpiresAt = 0;
+
+app.get('/api/auction/roster', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+        const now = Date.now();
+        if (!auctionRosterCache || auctionRosterCacheExpiresAt <= now) {
+            auctionRosterCache = await Registrant.find({
+                status: 'Approved',
+                role: { $in: ['Player', 'Team Owner', 'Both'] }
+            })
+                .select('playerId fullName role category address style photoUrl teamLogoUrl walletBalance auctionStatus soldPrice basePrice teamName assignedTeam')
+                .sort({ createdAt: -1 })
+                .lean();
+            auctionRosterCacheExpiresAt = now + 2000;
+        }
+        res.json({ players: auctionRosterCache });
+    } catch (err) {
+        console.error('Live auction roster fetch error:', err);
+        res.status(500).json({ error: 'Failed to load live auction roster.' });
+    }
+});
+
+app.get('/api/auction/transport', (req, res) => {
+    const sseEnabled = process.env.AUCTION_SSE_ENABLED === 'true' ||
+        (process.env.AUCTION_SSE_ENABLED !== 'false' && !process.env.VERCEL);
+    res.set('Cache-Control', 'no-store');
+    res.json({ sse: sseEnabled });
+});
+
 app.get('/api/auction/live', async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
-        // 1. Prioritize whoever is actively in 'Bidding'
-        // let activePlayer = await Registrant.findOne({ auctionStatus: 'Bidding' })
-        //     .sort({ updatedAt: -1, createdAt: -1 });
-
-        // 2. Otherwise show the most recently 'Sold' or 'Unsold' player
-        const activePlayer = await Registrant.findOne({
-            auctionStatus: { $in: ['Bidding', 'Sold', 'Unsold'] },
-            statusChangedAt: { $ne: null }
-        }).sort({ statusChangedAt: -1 });
-
-        if (!activePlayer) {
-            return res.json({ status: 'IDLE' });
-        }
-        // If Sold or Unsold and older than 10 seconds, return IDLE
-        const TEN_SECONDS_MS = 10 * 1000;
-        const isFinalStatus = activePlayer.auctionStatus === 'Sold' || activePlayer.auctionStatus === 'Unsold';
-        if (isFinalStatus && activePlayer.statusChangedAt) {
-            const elapsed = Date.now() - new Date(activePlayer.statusChangedAt).getTime();
-            if (elapsed > TEN_SECONDS_MS) {
-                return res.json({ status: 'IDLE' });
-            }
-        }
-
-        // Look up the leading/winning team's logo from the Team Owner / Both record
-        let teamLogoUrl = '';
-        const targetTeam = (activePlayer.assignedTeam || '').trim();
-        if (targetTeam) {
-            const escapedTeam = targetTeam.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const teamOwner = await Registrant.findOne({
-                role: { $in: ['Team Owner', 'Both'] },
-                teamName: { $regex: new RegExp(`^${escapedTeam}$`, 'i') }
-            }).select('teamLogoUrl teamName');
-            if (teamOwner) {
-                teamLogoUrl = teamOwner.teamLogoUrl || '';
-            }
-        }
-
-        res.json({
-            status: (activePlayer.auctionStatus || 'IDLE').toUpperCase(), // 'BIDDING', 'SOLD', or 'UNSOLD'
-            currentBid: activePlayer.soldPrice > 0 ? activePlayer.soldPrice : activePlayer.basePrice,
-            player: {
-                playerId: activePlayer.playerId || '',
-                fullName: activePlayer.fullName,
-                category: activePlayer.category,
-                style: activePlayer.style,
-                age: activePlayer.age,
-                address: activePlayer.address,
-                basePrice: activePlayer.basePrice,
-                photoUrl: activePlayer.photoUrl
-            },
-            team: {
-                teamName: targetTeam || 'AWAITING BID',
-                logoUrl: teamLogoUrl
-            }
-        });
+        const liveData = await getCachedLiveAuctionPayload();
+        res.json(liveData);
     } catch (err) {
         console.error('Live overlay fetch error:', err);
         res.status(500).json({ error: 'Failed to load live auction state.' });
     }
 });
 const auctionClients = new Set();
+let liveAuctionPayloadCache = null;
+let liveAuctionPayloadCacheExpiresAt = 0;
+
+async function getCachedLiveAuctionPayload() {
+    const now = Date.now();
+    if (liveAuctionPayloadCache && liveAuctionPayloadCacheExpiresAt > now) {
+        return liveAuctionPayloadCache;
+    }
+    liveAuctionPayloadCache = await buildLiveAuctionPayload();
+    liveAuctionPayloadCacheExpiresAt = now + 250;
+    return liveAuctionPayloadCache;
+}
+
+function invalidateLiveAuctionPayloadCache() {
+    liveAuctionPayloadCache = null;
+    liveAuctionPayloadCacheExpiresAt = 0;
+    auctionRosterCache = null;
+    auctionRosterCacheExpiresAt = 0;
+}
 
 function broadcastAuctionUpdate(payload) {
     const message = `data: ${JSON.stringify(payload)}\n\n`;
@@ -1618,7 +2658,10 @@ async function buildLiveAuctionPayload() {
 
 // Call this inside your auction admin routes right after updating Registrant
 async function pushLiveAuctionUpdate(type = 'LIVE_UPDATE') {
+    invalidateLiveAuctionPayloadCache();
     const liveData = await buildLiveAuctionPayload();
+    liveAuctionPayloadCache = liveData;
+    liveAuctionPayloadCacheExpiresAt = Date.now() + 250;
     broadcastAuctionUpdate({
         type,
         liveData
@@ -1656,6 +2699,16 @@ app.get('/api/auction/stream', async (req, res) => {
         auctionClients.delete(res);
     });
 });
+
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err instanceof multer.MulterError || err.message?.startsWith('Only JPEG')) {
+        return res.status(400).json({ error: err.message });
+    }
+    console.error('Unhandled request error:', err);
+    res.status(500).json({ error: 'Request failed.' });
+});
+
 // Start Server
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Modular BGPL Server active at http://localhost:${PORT}`));

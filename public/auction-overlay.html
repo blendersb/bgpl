@@ -230,6 +230,7 @@
       object-fit: contain;
       background: transparent;
       z-index: 1;
+      filter: saturate(1.04) contrast(1.035);
     }
 
     @keyframes photoAuraPulse {
@@ -808,6 +809,260 @@
       display: none;
     }
 
+    body[data-theme="champion"] {
+      --cyan: #fbbf24;
+      --purple: #d97706;
+      --gold: #fde68a;
+      --emerald: #34d399;
+    }
+
+    body[data-theme="royal"] {
+      --cyan: #c084fc;
+      --purple: #7c3aed;
+      --gold: #f5d0fe;
+      --emerald: #fbbf24;
+    }
+
+    body[data-theme="stadium"] {
+      --cyan: #6ee7b7;
+      --purple: #047857;
+      --gold: #fef08a;
+      --emerald: #34d399;
+    }
+
+    body[data-theme="champion"] .sold-showcase-backdrop {
+      border-color: rgba(251, 191, 36, 0.75);
+      background:
+        radial-gradient(circle at 50% 25%, rgba(251, 191, 36, 0.2), transparent 55%),
+        radial-gradient(circle at 50% 85%, rgba(217, 119, 6, 0.18), transparent 60%),
+        linear-gradient(180deg, rgba(31, 20, 8, 0.96) 0%, rgba(10, 8, 8, 0.99) 100%);
+    }
+
+    body[data-theme="champion"] .ticker-segments {
+      border-color: rgba(251, 191, 36, 0.75);
+    }
+
+    body[data-theme="champion"] .seg-player {
+      background: linear-gradient(135deg, #1c1917 0%, #78350f 58%, #b45309 100%);
+    }
+
+    body[data-theme="champion"] .seg-bid-header {
+      background: linear-gradient(90deg, #92400e, #d97706 55%, #92400e);
+    }
+
+    body[data-theme="champion"] .seg-team {
+      background: linear-gradient(135deg, #064e3b 0%, #047857 65%, #065f46 100%);
+    }
+
+    body[data-theme="royal"] .sold-showcase-backdrop {
+      border-color: rgba(192, 132, 252, 0.78);
+      background:
+        radial-gradient(circle at 50% 25%, rgba(168, 85, 247, 0.24), transparent 55%),
+        radial-gradient(circle at 50% 85%, rgba(99, 102, 241, 0.18), transparent 60%),
+        linear-gradient(180deg, rgba(25, 12, 48, 0.97) 0%, rgba(8, 7, 23, 0.99) 100%);
+    }
+
+    body[data-theme="royal"] .ticker-segments {
+      border-color: rgba(192, 132, 252, 0.78);
+    }
+
+    body[data-theme="royal"] .seg-player {
+      background: linear-gradient(135deg, #1e1b4b 0%, #6d28d9 58%, #7c3aed 100%);
+    }
+
+    body[data-theme="royal"] .seg-bid-header {
+      background: linear-gradient(90deg, #6d28d9, #a855f7 55%, #6d28d9);
+    }
+
+    body[data-theme="royal"] .seg-team {
+      background: linear-gradient(135deg, #312e81 0%, #4338ca 65%, #3730a3 100%);
+    }
+
+    body[data-theme="stadium"] .sold-showcase-backdrop {
+      border-color: rgba(52, 211, 153, 0.78);
+      background:
+        radial-gradient(circle at 50% 25%, rgba(16, 185, 129, 0.22), transparent 55%),
+        radial-gradient(circle at 50% 85%, rgba(132, 204, 22, 0.16), transparent 60%),
+        linear-gradient(180deg, rgba(5, 35, 28, 0.97) 0%, rgba(4, 13, 15, 0.99) 100%);
+    }
+
+    body[data-theme="stadium"] .ticker-segments {
+      border-color: rgba(52, 211, 153, 0.78);
+    }
+
+    body[data-theme="stadium"] .seg-player {
+      background: linear-gradient(135deg, #052e2b 0%, #047857 58%, #15803d 100%);
+    }
+
+    body[data-theme="stadium"] .seg-bid-header {
+      background: linear-gradient(90deg, #166534, #16a34a 55%, #166534);
+    }
+
+    body[data-theme="stadium"] .seg-team {
+      background: linear-gradient(135deg, #064e3b 0%, #059669 65%, #047857 100%);
+    }
+
+    body[data-layout="scorebug"] .lower-third-wrapper {
+      top: clamp(12px, 3vh, 32px);
+      right: 2vw;
+      bottom: auto;
+      left: auto;
+      transform: scale(0.88);
+      transform-origin: top right;
+    }
+
+    body[data-layout="scorebug"] .lower-third-wrapper.hidden {
+      transform: translateY(-18px) scale(0.88);
+    }
+
+    body[data-layout="scorebug"] .avatar-ring-wrap {
+      display: none;
+    }
+
+    body[data-layout="scorebug"] .ticker-segments {
+      height: 76px;
+      border-radius: 11px;
+    }
+
+    body[data-layout="scorebug"] .seg-player {
+      min-width: 205px;
+      max-width: 260px;
+      padding: 0 16px;
+    }
+
+    body[data-layout="scorebug"] .seg-player-name { font-size: 18px; }
+    body[data-layout="scorebug"] .seg-player-role { margin-top: 2px; font-size: 10px; }
+    body[data-layout="scorebug"] #barPlayerAddress { display: none; }
+    body[data-layout="scorebug"] .seg-bid { min-width: 160px; }
+    body[data-layout="scorebug"] .seg-bid-amount { font-size: 28px; }
+    body[data-layout="scorebug"] .seg-team { min-width: 215px; max-width: 270px; }
+    body[data-layout="scorebug"] .seg-team-name { font-size: 17px; }
+    body[data-layout="scorebug"] .team-logo-circle { width: 40px; height: 40px; }
+
+    body[data-layout="cinematic"] .lower-third-wrapper {
+      top: auto;
+      right: auto;
+      bottom: clamp(28px, 7vh, 72px);
+      left: 50%;
+      width: min(88vw, 1320px);
+      flex-direction: column;
+      transform: translateX(-50%) scale(1);
+      transform-origin: bottom center;
+    }
+
+    body[data-layout="cinematic"] .lower-third-wrapper.hidden {
+      transform: translateX(-50%) translateY(24px) scale(1);
+    }
+
+    body[data-layout="cinematic"] .avatar-ring-wrap {
+      width: clamp(108px, 17vh, 188px);
+      height: clamp(108px, 17vh, 188px);
+      margin: 0 0 -26px;
+      animation: none;
+      background: #111827;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.6);
+    }
+
+    body[data-layout="cinematic"] .avatar-ring-wrap::before {
+      background: linear-gradient(145deg, #fff1c2, #c9a45c 45%, #6b552f 72%, #f6e3b0);
+      animation: none;
+    }
+
+    body[data-layout="cinematic"] .avatar-ring-wrap img {
+      border-color: #111827;
+    }
+
+    body[data-layout="cinematic"] .ticker-segments {
+      width: 100%;
+      height: clamp(112px, 19vh, 170px);
+      border-radius: 20px;
+      border-color: rgba(226, 193, 126, 0.78);
+      animation: none;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+    }
+
+    body[data-layout="cinematic"] .sold-showcase-backdrop {
+      gap: clamp(8px, 1.5vh, 18px);
+      border-color: rgba(226, 193, 126, 0.84);
+      background:
+        radial-gradient(circle at 50% 20%, rgba(245, 222, 168, 0.14), transparent 55%),
+        linear-gradient(180deg, rgba(17, 24, 39, 0.97), rgba(3, 7, 18, 0.99));
+      box-shadow: 0 28px 85px rgba(0, 0, 0, 0.82), inset 0 0 55px rgba(255, 255, 255, 0.035);
+    }
+
+    body[data-layout="cinematic"] .sold-photo-frame {
+      width: clamp(180px, 34vh, 340px);
+      height: clamp(180px, 34vh, 340px);
+      background: linear-gradient(145deg, #fff1c2, #c9a45c 45%, #6b552f 72%, #f6e3b0);
+      animation: none;
+      box-shadow: 0 24px 65px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.18);
+    }
+
+    body[data-layout="cinematic"] .seg-player,
+    body[data-layout="cinematic"] .seg-bid,
+    body[data-layout="cinematic"] .seg-team {
+      min-width: 0;
+      flex: 1 1 0;
+    }
+
+    body[data-layout="cinematic"] .seg-player { padding: 0 20px 0 32px; }
+    body[data-layout="cinematic"] .seg-player-name { font-size: clamp(17px, 2vw, 26px); }
+    body[data-layout="cinematic"] .seg-player-role { font-size: clamp(9px, 1vw, 12px); }
+    body[data-layout="cinematic"] .seg-bid-amount { font-size: clamp(26px, 3vw, 42px); }
+    body[data-layout="cinematic"] .seg-team-name { font-size: clamp(15px, 1.8vw, 22px); }
+
+    @media (max-width: 680px) {
+      body[data-layout="cinematic"] .lower-third-wrapper {
+        width: 94vw;
+        bottom: 3vh;
+      }
+      body[data-layout="cinematic"] .ticker-segments { height: 92px; }
+      body[data-layout="cinematic"] .seg-player { padding: 0 8px 0 14px; }
+      body[data-layout="cinematic"] .seg-bid-header,
+      body[data-layout="cinematic"] .seg-team-header { font-size: 9px; letter-spacing: 0.6px; }
+      body[data-layout="cinematic"] .seg-player-role { letter-spacing: 0.3px; }
+      body[data-layout="cinematic"] .seg-team-body { padding: 4px 6px; gap: 4px; }
+      body[data-layout="cinematic"] .team-logo-circle { display: none; }
+      body[data-layout="scorebug"] .lower-third-wrapper {
+        right: 1vw;
+        top: 1vh;
+        transform: scale(0.68);
+      }
+    }
+
+    .overlay-theme-controls {
+      display: none;
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 1000;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 9px 12px;
+      color: #f8fafc;
+      background: rgba(2, 6, 23, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      font: 700 12px 'Outfit', sans-serif;
+    }
+
+    .overlay-theme-controls.visible { display: flex; }
+
+    .overlay-theme-controls select {
+      color: #f8fafc;
+      background: #0f172a;
+      border: 1px solid #64748b;
+      border-radius: 9px;
+      padding: 7px 9px;
+      font: inherit;
+    }
+
+    .overlay-theme-controls select:focus-visible {
+      outline: 2px solid #67e8f9;
+      outline-offset: 2px;
+    }
 
   </style>
 </head>
@@ -929,8 +1184,71 @@
       <button class="btn-reset" onclick="triggerIdle()">Reset</button>
     </div>
   </div>
+  <div id="overlay-theme-controls" class="overlay-theme-controls">
+    <div>
+      <label for="overlay-theme-picker">Theme</label>
+      <select id="overlay-theme-picker" aria-label="Overlay visual theme">
+        <option value="neon">Neon Arena</option>
+        <option value="champion">Champion Gold</option>
+        <option value="royal">Royal Purple</option>
+        <option value="stadium">Stadium Green</option>
+      </select>
+    </div>
+    <div>
+      <label for="overlay-layout-picker">Layout</label>
+      <select id="overlay-layout-picker" aria-label="Overlay layout">
+        <option value="broadcast">Broadcast Lower Third</option>
+        <option value="scorebug">Compact Scorebug</option>
+        <option value="cinematic">Cinematic Center Stage</option>
+      </select>
+    </div>
+  </div>
 
   <script>
+    const OVERLAY_THEMES = ['neon', 'champion', 'royal', 'stadium'];
+    const OVERLAY_LAYOUTS = ['broadcast', 'scorebug', 'cinematic'];
+    const overlayUrlParams = new URLSearchParams(window.location.search);
+    const overlayThemePicker = document.getElementById('overlay-theme-picker');
+    const overlayLayoutPicker = document.getElementById('overlay-layout-picker');
+
+    function setOverlayTheme(theme, updateUrl = true) {
+      if (!OVERLAY_THEMES.includes(theme)) theme = 'neon';
+      document.body.dataset.theme = theme;
+      overlayThemePicker.value = theme;
+      try { localStorage.setItem('bgpl-overlay-theme', theme); } catch (_) {}
+      if (updateUrl) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('theme', theme);
+        window.history.replaceState({}, '', url);
+      }
+    }
+
+    function setOverlayLayout(layout, updateUrl = true) {
+      if (!OVERLAY_LAYOUTS.includes(layout)) layout = 'broadcast';
+      document.body.dataset.layout = layout;
+      overlayLayoutPicker.value = layout;
+      try { localStorage.setItem('bgpl-overlay-layout', layout); } catch (_) {}
+      if (updateUrl) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('layout', layout);
+        window.history.replaceState({}, '', url);
+      }
+    }
+
+    let savedOverlayTheme = '';
+    let savedOverlayLayout = '';
+    try {
+      savedOverlayTheme = localStorage.getItem('bgpl-overlay-theme') || '';
+      savedOverlayLayout = localStorage.getItem('bgpl-overlay-layout') || '';
+    } catch (_) {}
+    setOverlayTheme(overlayUrlParams.get('theme') || savedOverlayTheme || 'neon', false);
+    setOverlayLayout(overlayUrlParams.get('layout') || savedOverlayLayout || 'broadcast', false);
+    overlayThemePicker.addEventListener('change', () => setOverlayTheme(overlayThemePicker.value));
+    overlayLayoutPicker.addEventListener('change', () => setOverlayLayout(overlayLayoutPicker.value));
+    if (overlayUrlParams.get('settings') === '1') {
+      document.getElementById('overlay-theme-controls').classList.add('visible');
+    }
+
     const CONFIG = {
       POLL_URL: '/api/auction/live',
       POLL_INTERVAL_MS: 1000,
@@ -1133,6 +1451,32 @@
       } catch (_) {}
     }
 
+    let auctionEventSource = null;
+    let fallbackOverlayPollTimer = null;
+
+    function startLiveOverlayStream() {
+      if (auctionEventSource) auctionEventSource.close();
+      auctionEventSource = new EventSource('/api/auction/stream');
+
+      const applyStreamEvent = (event) => {
+        if (!event.data) return;
+        try {
+          const payload = JSON.parse(event.data);
+          renderAuctionState(payload.liveData || payload);
+        } catch (_) {}
+      };
+
+      auctionEventSource.onmessage = applyStreamEvent;
+      for (const name of ['BID', 'SOLD', 'UNSOLD', 'IDLE', 'LIVE_UPDATE']) {
+        auctionEventSource.addEventListener(name, applyStreamEvent);
+      }
+      auctionEventSource.onerror = () => {
+        if (auctionEventSource.readyState === EventSource.CLOSED) {
+          auctionEventSource = null;
+        }
+      };
+    }
+
     function getDockPayload(status) {
       return {
         status,
@@ -1172,7 +1516,17 @@
     }
 
     pollLiveState();
-    setInterval(pollLiveState, CONFIG.POLL_INTERVAL_MS);
+    fetch('/api/auction/transport', { cache: 'no-store' })
+      .then(res => res.ok ? res.json() : null)
+      .then(transport => {
+        if (transport?.sse) startLiveOverlayStream();
+      })
+      .catch(err => console.error('Could not load auction transport settings:', err));
+    fallbackOverlayPollTimer = setInterval(() => {
+      if (!auctionEventSource || auctionEventSource.readyState !== EventSource.OPEN) {
+        pollLiveState();
+      }
+    }, CONFIG.POLL_INTERVAL_MS);
   </script>
 </body>
 </html>

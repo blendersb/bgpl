@@ -205,9 +205,179 @@
             background: rgba(148, 163, 184, 0.45);
             border-radius: 999px;
         }
+
+        body[data-theme="royal"] {
+            --bg-dark: #10091e;
+            --panel-bg: rgba(25, 14, 43, 0.9);
+            background:
+                radial-gradient(ellipse 70% 45% at 15% 10%, rgba(192, 132, 252, 0.2), transparent 60%),
+                radial-gradient(ellipse 65% 45% at 85% 15%, rgba(251, 191, 36, 0.12), transparent 60%),
+                radial-gradient(ellipse 75% 55% at 50% 95%, rgba(124, 58, 237, 0.16), transparent 65%),
+                var(--bg-dark);
+        }
+
+        body[data-theme="stadium"] {
+            --bg-dark: #06140f;
+            --panel-bg: rgba(8, 32, 24, 0.91);
+            background:
+                radial-gradient(ellipse 70% 45% at 15% 10%, rgba(52, 211, 153, 0.18), transparent 60%),
+                radial-gradient(ellipse 65% 45% at 85% 15%, rgba(250, 204, 21, 0.1), transparent 60%),
+                radial-gradient(ellipse 75% 55% at 50% 95%, rgba(5, 150, 105, 0.18), transparent 65%),
+                var(--bg-dark);
+        }
+
+        body[data-theme="electric"] {
+            --bg-dark: #06121c;
+            --panel-bg: rgba(7, 27, 41, 0.91);
+            background:
+                radial-gradient(ellipse 70% 45% at 15% 10%, rgba(34, 211, 238, 0.18), transparent 60%),
+                radial-gradient(ellipse 65% 45% at 85% 15%, rgba(244, 114, 182, 0.12), transparent 60%),
+                radial-gradient(ellipse 75% 55% at 50% 95%, rgba(14, 116, 144, 0.16), transparent 65%),
+                var(--bg-dark);
+        }
+
+        body[data-theme="royal"] [class*="text-amber-"] { color: #d8b4fe !important; }
+        body[data-theme="royal"] [class*="border-amber-"] { border-color: rgba(192, 132, 252, 0.65) !important; }
+        body[data-theme="royal"] [class*="bg-amber-500/"] { background-color: rgba(147, 51, 234, 0.2) !important; }
+        body[data-theme="royal"] #bidding-light-card {
+            background: linear-gradient(135deg, rgba(49, 20, 78, 0.96), rgba(18, 14, 38, 0.97) 62%, rgba(75, 35, 95, 0.8));
+            box-shadow: 0 25px 80px rgba(0, 0, 0, 0.65), 0 0 42px rgba(168, 85, 247, 0.12);
+        }
+
+        body[data-theme="stadium"] [class*="text-amber-"] { color: #86efac !important; }
+        body[data-theme="stadium"] [class*="border-amber-"] { border-color: rgba(52, 211, 153, 0.65) !important; }
+        body[data-theme="stadium"] [class*="bg-amber-500/"] { background-color: rgba(5, 150, 105, 0.2) !important; }
+        body[data-theme="stadium"] #bidding-light-card {
+            background: linear-gradient(135deg, rgba(6, 54, 39, 0.96), rgba(7, 26, 23, 0.97) 62%, rgba(22, 78, 51, 0.8));
+            box-shadow: 0 25px 80px rgba(0, 0, 0, 0.65), 0 0 42px rgba(16, 185, 129, 0.12);
+        }
+
+        body[data-theme="electric"] [class*="text-amber-"] { color: #67e8f9 !important; }
+        body[data-theme="electric"] [class*="border-amber-"] { border-color: rgba(34, 211, 238, 0.68) !important; }
+        body[data-theme="electric"] [class*="bg-amber-500/"] { background-color: rgba(8, 145, 178, 0.22) !important; }
+        body[data-theme="electric"] #bidding-light-card {
+            background: linear-gradient(135deg, rgba(8, 45, 64, 0.96), rgba(7, 22, 38, 0.97) 62%, rgba(27, 45, 78, 0.82));
+            box-shadow: 0 25px 80px rgba(0, 0, 0, 0.65), 0 0 42px rgba(34, 211, 238, 0.12);
+        }
+
+        body[data-layout="spotlight"] #auction-main {
+            display: flex;
+            align-items: stretch;
+        }
+
+        body[data-layout="spotlight"] #bidding-light-card {
+            width: 100%;
+            min-height: min(72vh, 900px);
+            justify-content: space-evenly;
+        }
+
+        body[data-layout="spotlight"] #franchise-board {
+            display: none;
+        }
+
+        body[data-layout="spotlight"] #lot-photo-wrap {
+            padding-bottom: 1.25rem;
+        }
+
+        body[data-layout="spotlight"] #lot-photo-frame {
+            width: clamp(21rem, 37vw, 38rem);
+            height: clamp(21rem, 37vw, 38rem);
+            border-width: 6px;
+            border-color: rgba(255, 248, 220, 0.9);
+            box-shadow: 0 28px 90px rgba(0, 0, 0, 0.75), 0 0 55px rgba(251, 191, 36, 0.18), inset 0 0 25px rgba(255, 255, 255, 0.1);
+        }
+
+        body[data-layout="spotlight"] #lot-player-avatar,
+        body[data-layout="spotlight"] #lot-player-avatar-bg {
+            width: 100%;
+            height: 100%;
+        }
+
+        body[data-layout="spotlight"] #lot-player-avatar {
+            filter: saturate(1.06) contrast(1.035) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.25));
+        }
+
+        body[data-layout="spotlight"] #lot-player-avatar-bg {
+            filter: blur(18px) saturate(0.9) brightness(0.56);
+            transform: scale(1.13);
+        }
+
+        body[data-layout="franchise-focus"] #auction-main {
+            grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+        }
+
+        body[data-layout="franchise-focus"] #bidding-light-card,
+        body[data-layout="franchise-focus"] #franchise-board {
+            grid-column: auto;
+        }
+
+        body[data-layout="franchise-focus"] #bidding-light-card {
+            padding: clamp(1rem, 2vw, 2rem);
+            gap: 1.25rem;
+        }
+
+        body[data-layout="franchise-focus"] #lot-photo-frame {
+            width: clamp(17rem, 21vw, 23rem);
+            height: clamp(17rem, 21vw, 23rem);
+        }
+
+        body[data-layout="franchise-focus"] #lot-player-avatar,
+        body[data-layout="franchise-focus"] #lot-player-avatar-bg {
+            width: 100%;
+            height: 100%;
+        }
+
+        body[data-layout="franchise-focus"] #lot-player-name {
+            font-size: clamp(2rem, 3.2vw, 3.6rem);
+        }
+
+        body[data-layout="franchise-focus"] #franchise-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        @media (max-width: 1279px) {
+            body[data-layout="franchise-focus"] #auction-main {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
+        @media (max-width: 640px) {
+            body[data-layout="spotlight"] #bidding-light-card {
+                min-height: 68vh;
+            }
+
+            body[data-layout="spotlight"] #lot-player-avatar,
+            body[data-layout="spotlight"] #lot-player-avatar-bg {
+                width: 100%;
+                height: 100%;
+            }
+
+            body[data-layout="spotlight"] #lot-photo-frame {
+                width: min(78vw, 28rem);
+                height: min(78vw, 28rem);
+            }
+
+            body[data-layout="franchise-focus"] #franchise-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
+        .theme-picker {
+            color: #e2e8f0;
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 0.75rem;
+            padding: 0.55rem 0.7rem;
+            font: inherit;
+            font-size: 0.75rem;
+            font-weight: 800;
+            outline: none;
+        }
+
+        .theme-picker:focus-visible { box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35); }
     </style>
 </head>
-<body class="min-h-screen arena-grid flex flex-col selection:bg-amber-400 selection:text-slate-950">
+<body data-theme="champion" class="min-h-screen arena-grid flex flex-col selection:bg-amber-400 selection:text-slate-950">
 
     <!-- Top Dark Stage Header (No bottom ribbon) -->
     <header class="border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
@@ -227,6 +397,19 @@
         </div>
 
         <div class="flex items-center gap-3">
+            <label class="sr-only" for="projector-theme-picker">Projector visual theme</label>
+            <select id="projector-theme-picker" class="theme-picker" onchange="setProjectorTheme(this.value)">
+                <option value="champion">Champion Gold</option>
+                <option value="royal">Royal Purple</option>
+                <option value="stadium">Stadium Green</option>
+                <option value="electric">Electric Cyan</option>
+            </select>
+            <label class="sr-only" for="projector-layout-picker">Projector layout</label>
+            <select id="projector-layout-picker" class="theme-picker" onchange="setProjectorLayout(this.value)">
+                <option value="arena">Arena Split</option>
+                <option value="spotlight">Player Spotlight</option>
+                <option value="franchise-focus">Franchise Focus</option>
+            </select>
             <button
                 type="button"
                 onclick="openPlayerDetailsModalFromCurrent()"
@@ -248,7 +431,7 @@
     </header>
 
     <!-- Main Dark Stage: Large Bidding Tab (7 cols) + Franchise Standings (5 cols) -->
-    <main class="flex-1 p-5 lg:p-7 grid grid-cols-1 xl:grid-cols-12 gap-6 max-w-[1920px] w-full mx-auto items-stretch">
+    <main id="auction-main" class="flex-1 p-5 lg:p-7 grid grid-cols-1 xl:grid-cols-12 gap-6 max-w-[1920px] w-full mx-auto items-stretch">
 
         <!-- Oversized Active Bidding Player Stage with Full-Tab White Light -->
         <section
@@ -268,8 +451,8 @@
 
             <div class="full-tab-content flex flex-col md:flex-row items-center gap-7 lg:gap-9 my-1">
                 <!-- Photo Frame with Animated Angled Bottom Stamp -->
-                 <div class="relative shrink-0 pb-4">
-                <div class="relative w-56 h-56 sm:w-72 sm:h-72 lg:w-80 lg:h-80 xl:w-96 xl:h-96 rounded-3xl overflow-hidden border-4 border-amber-400/75 bg-slate-950 shadow-2xl">   <img
+                 <div id="lot-photo-wrap" class="relative shrink-0 pb-4">
+                <div id="lot-photo-frame" class="relative w-56 h-56 sm:w-72 sm:h-72 lg:w-80 lg:h-80 xl:w-96 xl:h-96 rounded-3xl overflow-hidden border-4 border-amber-400/75 bg-slate-950 shadow-2xl">   <img
                         id="lot-player-avatar-bg"
                         src="https://via.placeholder.com/300x300/0f172a/38bdf8?text=BGPL"
                         alt=""
@@ -332,7 +515,7 @@
         </section>
 
         <!-- Right Board: Franchise Standings Grid (5 cols on XL) -->
-        <section class="xl:col-span-5 rounded-3xl border border-slate-800 bg-[var(--panel-bg)] backdrop-blur-md p-5 lg:p-6 shadow-2xl flex flex-col">
+        <section id="franchise-board" class="xl:col-span-5 rounded-3xl border border-slate-800 bg-[var(--panel-bg)] backdrop-blur-md p-5 lg:p-6 shadow-2xl flex flex-col">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
                 <div>
                     <h2 class="text-xl lg:text-2xl font-black text-white uppercase tracking-tight">
@@ -534,6 +717,46 @@
     </div>
 
     <script>
+        const PROJECTOR_THEMES = ['champion', 'royal', 'stadium', 'electric'];
+        const PROJECTOR_LAYOUTS = ['arena', 'spotlight', 'franchise-focus'];
+
+        function setProjectorTheme(theme, updateUrl = true) {
+            if (!PROJECTOR_THEMES.includes(theme)) theme = 'champion';
+            document.body.dataset.theme = theme;
+            const picker = document.getElementById('projector-theme-picker');
+            if (picker) picker.value = theme;
+            try { localStorage.setItem('bgpl-projector-theme', theme); } catch (_) {}
+            if (updateUrl) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('theme', theme);
+                window.history.replaceState({}, '', url);
+            }
+        }
+
+        function setProjectorLayout(layout, updateUrl = true) {
+            if (!PROJECTOR_LAYOUTS.includes(layout)) layout = 'arena';
+            document.body.dataset.layout = layout;
+            const picker = document.getElementById('projector-layout-picker');
+            if (picker) picker.value = layout;
+            try { localStorage.setItem('bgpl-projector-layout', layout); } catch (_) {}
+            if (updateUrl) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('layout', layout);
+                window.history.replaceState({}, '', url);
+            }
+        }
+
+        const requestedProjectorTheme = new URLSearchParams(window.location.search).get('theme');
+        const requestedProjectorLayout = new URLSearchParams(window.location.search).get('layout');
+        let savedProjectorTheme = '';
+        let savedProjectorLayout = '';
+        try {
+            savedProjectorTheme = localStorage.getItem('bgpl-projector-theme') || '';
+            savedProjectorLayout = localStorage.getItem('bgpl-projector-layout') || '';
+        } catch (_) {}
+        setProjectorTheme(requestedProjectorTheme || savedProjectorTheme || 'champion', false);
+        setProjectorLayout(requestedProjectorLayout || savedProjectorLayout || 'arena', false);
+
         const STAGE_FALLBACK_IMG = 'https://via.placeholder.com/240x240/0f172a/38bdf8?text=BGPL';
         const INITIAL_PURSE_FALLBACK = 20000;
 
@@ -1314,7 +1537,7 @@ async function pollRosterStage(force = false) {
     const timeout = setTimeout(() => controller.abort(), 4000);
 
     try {
-        const res = await fetch('/api/public/dataall', {
+        const res = await fetch('/api/auction/roster', {
             cache: 'no-store',
             signal: controller.signal
         });
@@ -1401,9 +1624,15 @@ window.addEventListener('beforeunload', () => {
     if (auctionEventSource) auctionEventSource.close();
 });
 
-pollRosterStage(true).finally(() => {
+pollRosterStage(true).finally(async () => {
     pollLiveStage();
-    startLiveAuctionStream();
+    try {
+        const response = await fetch('/api/auction/transport', { cache: 'no-store' });
+        const transport = response.ok ? await response.json() : null;
+        if (transport?.sse) startLiveAuctionStream();
+    } catch (err) {
+        console.error('Could not load auction transport settings:', err);
+    }
     startFallbackSafetyPoll();
 });
     </script>
