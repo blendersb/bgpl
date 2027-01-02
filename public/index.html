@@ -558,7 +558,7 @@
                         const safeLiveUrl = rawLiveUrl && !/^javascript:/i.test(rawLiveUrl) && !/^data:/i.test(rawLiveUrl)
                             ? (/^https?:\/\//i.test(rawLiveUrl) ? rawLiveUrl : `https://${rawLiveUrl}`)
                             : '';
-                        const hasResult = (m.wonTeam && String(m.wonTeam).trim()) || (m.result && m.result !== 'TBD');
+                        const hasResult = Boolean(m.result && String(m.result).trim() && String(m.result).trim() !== 'TBD');
 
                         return `
                             <div class="group glass-card rounded-2xl p-5 shadow-xl space-y-4 border border-slate-800/80 hover:border-amber-500/40 hover:-translate-y-0.5 transition duration-200">
@@ -585,9 +585,8 @@
                                 </div>
 
                                 ${hasResult ? `
-                                <div class="bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2 text-center space-y-0.5">
-                                    ${m.wonTeam ? `<p class="text-[11px] font-extrabold text-amber-300"><i class="fa-solid fa-trophy mr-1"></i>${esc(m.wonTeam === 'Tie' ? 'Match Tied' : (m.wonTeam === 'No Result' ? 'No Result' : `Winner: ${m.wonTeam}`))}</p>` : ''}
-                                    ${m.result && m.result !== 'TBD' ? `<p class="text-[11px] text-emerald-300 font-semibold">${esc(m.result)}</p>` : ''}
+                                <div class="bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2 text-center">
+                                    <p class="text-[11px] text-emerald-300 font-semibold">${esc(m.result)}</p>
                                 </div>` : ''}
 
                                 <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs text-slate-400">
