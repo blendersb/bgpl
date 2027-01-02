@@ -213,6 +213,39 @@
             </div>
         </div>
 
+        <!-- POINT TABLE SECTION (BELOW PRIZE TABLE) -->
+        <section id="point-table-section" class="rounded-2xl overflow-hidden border border-indigo-500/40 shadow-2xl" style="background: linear-gradient(180deg, #211b63 0%, #1c1852 100%);">
+            <div class="px-5 sm:px-6 pt-4 pb-2.5 flex items-center justify-between gap-3">
+                <h3 class="text-xl sm:text-2xl font-black text-white tracking-wider uppercase">POINT TABLE</h3>
+            </div>
+            <div class="px-5 sm:px-6 py-1.5" style="background: #7c5dfa;">
+                <p class="text-[11px] sm:text-xs font-extrabold text-white tracking-widest uppercase">BAMUNDI GRAM PREMIER LEAGUE</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full border-collapse min-w-[640px]">
+                    <thead>
+                        <tr class="border-b border-indigo-400/30 text-[11px] sm:text-xs font-black text-indigo-100 uppercase tracking-wider">
+                            <th class="px-4 py-3 text-left w-[38%]"></th>
+                            <th class="px-3 py-3 text-center">PLAYED</th>
+                            <th class="px-3 py-3 text-center">WON</th>
+                            <th class="px-3 py-3 text-center">LOST</th>
+                            <th class="px-3 py-3 text-center">T/NR</th>
+                            <th class="px-3 py-3 text-center">POINTS</th>
+                            <th class="px-3 py-3 text-center">NRR</th>
+                        </tr>
+                    </thead>
+                    <tbody id="home-point-table-body">
+                        <tr>
+                            <td colspan="7" class="p-6 text-center text-indigo-200/80 text-xs font-semibold">Loading point table...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="px-4 py-3 text-center border-t border-indigo-400/20">
+                <p id="home-point-table-footer" class="text-[11px] sm:text-xs font-black text-white tracking-widest uppercase">TOP 2 TEAMS QUALIFY FOR THE NEXT ROUND</p>
+            </div>
+        </section>
+
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 my-6">
             <!-- Button 1: All Players -->
             <a href="/directory?filter=Player" class="glass-card rounded-2xl p-4 flex items-center space-x-3.5 hover:border-amber-500/50 transition transform active:scale-95 shadow-xl group">
@@ -360,7 +393,7 @@
         <!-- UPCOMING FIXTURES -->
         <div class="space-y-4">
             <h3 class="text-2xl font-black text-white flex items-center">
-                <i class="fa-solid fa-calendar-days mr-2.5 text-indigo-400"></i> Upcoming Fixtures
+                <i class="fa-solid fa-calendar-days mr-2.5 text-indigo-400"></i> Match Fixtures &amp; Results
             </h3>
             <div id="matches-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 <!-- Rendered dynamically -->
@@ -499,8 +532,14 @@
                         }
                     });
                 }
+                // Point Table
+                const ptFooterEl = document.getElementById('home-point-table-footer');
+                if (ptFooterEl && data.pointTableFooter) {
+                    ptFooterEl.textContent = data.pointTableFooter;
+                }
+                renderHomePointTable(data.pointTable || []);
+
                 // Fixtures Grid
-            
                 const matchesGrid = document.getElementById('matches-grid');
                 if (!matchesGrid) return;
 
@@ -509,12 +548,24 @@
                         const dateStr = m.matchDate
                             ? new Date(m.matchDate).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
                             : 'TBD';
+                        const status = m.status || 'Scheduled';
+                        const statusCls = status === 'Live'
+                            ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                            : (status === 'Completed'
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                : 'bg-indigo-500/10 text-indigo-300 border-indigo-500/25');
+                        const rawLiveUrl = String(m.liveUrl || '').trim();
+                        const safeLiveUrl = rawLiveUrl && !/^javascript:/i.test(rawLiveUrl) && !/^data:/i.test(rawLiveUrl)
+                            ? (/^https?:\/\//i.test(rawLiveUrl) ? rawLiveUrl : `https://${rawLiveUrl}`)
+                            : '';
+                        const hasResult = (m.wonTeam && String(m.wonTeam).trim()) || (m.result && m.result !== 'TBD');
 
                         return `
                             <div class="group glass-card rounded-2xl p-5 shadow-xl space-y-4 border border-slate-800/80 hover:border-amber-500/40 hover:-translate-y-0.5 transition duration-200">
                                 <div class="flex justify-between items-center text-[11px] font-semibold gap-2">
-                                    <span class="bg-indigo-500/10 text-indigo-300 border border-indigo-500/25 px-2.5 py-1 rounded-full">
-                                        ${esc(m.status || 'Scheduled')}
+                                    <span class="${statusCls} border px-2.5 py-1 rounded-full flex items-center gap-1.5">
+                                        ${status === 'Live' ? '<span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>' : ''}
+                                        ${esc(status)}
                                     </span>
                                     <span class="text-slate-400 truncate">
                                         <i class="fa-regular fa-clock mr-1 text-amber-400"></i>${esc(dateStr)}
@@ -533,10 +584,24 @@
                                     ${getTeamBadgeHtml(m.teamB)}
                                 </div>
 
-                                <p class="text-xs text-slate-400 pt-3 border-t border-slate-800/80 flex items-center justify-center gap-1.5 text-center">
-                                    <i class="fa-solid fa-location-dot text-amber-400 shrink-0"></i>
-                                    <span class="truncate">${esc(m.venue)}</span>
-                                </p>
+                                ${hasResult ? `
+                                <div class="bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2 text-center space-y-0.5">
+                                    ${m.wonTeam ? `<p class="text-[11px] font-extrabold text-amber-300"><i class="fa-solid fa-trophy mr-1"></i>${esc(m.wonTeam === 'Tie' ? 'Match Tied' : (m.wonTeam === 'No Result' ? 'No Result' : `Winner: ${m.wonTeam}`))}</p>` : ''}
+                                    ${m.result && m.result !== 'TBD' ? `<p class="text-[11px] text-emerald-300 font-semibold">${esc(m.result)}</p>` : ''}
+                                </div>` : ''}
+
+                                <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs text-slate-400">
+                                    <p class="flex items-center gap-1.5 min-w-0">
+                                        <i class="fa-solid fa-location-dot text-amber-400 shrink-0"></i>
+                                        <span class="truncate">${esc(m.venue)}</span>
+                                    </p>
+                                    ${safeLiveUrl ? `
+                                    <a href="${esc(safeLiveUrl)}" target="_blank" rel="noopener noreferrer"
+                                       class="shrink-0 inline-flex items-center gap-1 bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/40 px-2.5 py-1 rounded-lg text-[11px] font-bold transition">
+                                        <i class="fa-brands fa-youtube"></i>
+                                        <span>${status === 'Live' ? 'Watch Live' : 'Live Link'}</span>
+                                    </a>` : ''}
+                                </div>
                             </div>
                         `;
                     }).join('');
@@ -865,6 +930,48 @@
         }
         
 
+
+    function renderHomePointTable(rows) {
+        const tbody = document.getElementById('home-point-table-body');
+        if (!tbody) return;
+
+        const palette = [
+            { bg: '#84e132', text: '#0f172a' },
+            { bg: '#f5b82e', text: '#0f172a' },
+            { bg: '#5ad2f4', text: '#0f172a' },
+            { bg: '#c04ad9', text: '#ffffff' },
+            { bg: '#2dd4bf', text: '#0f172a' },
+            { bg: '#fb7185', text: '#ffffff' },
+            { bg: '#a78bfa', text: '#0f172a' },
+            { bg: '#38bdf8', text: '#0f172a' }
+        ];
+
+        if (!Array.isArray(rows) || rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-indigo-200/80 text-xs font-semibold">Point table will appear once teams are registered.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = rows.map((r, idx) => {
+            const theme = palette[idx % palette.length];
+            const tnr = `${Number(r.tied || 0)}/${Number(r.noResult || 0)}`;
+            const nrr = Number(r.nrr || 0).toFixed(3);
+            return `
+                <tr class="border-b border-indigo-400/25 hover:bg-white/5 transition">
+                    <td class="p-0">
+                        <div class="px-4 py-3 font-black uppercase text-xs sm:text-sm tracking-wide truncate" style="background:${theme.bg}; color:${theme.text};">
+                            ${esc(r.teamName)}
+                        </div>
+                    </td>
+                    <td class="px-3 py-3 text-center font-extrabold text-white text-sm sm:text-base">${Number(r.played || 0)}</td>
+                    <td class="px-3 py-3 text-center font-extrabold text-white text-sm sm:text-base">${Number(r.won || 0)}</td>
+                    <td class="px-3 py-3 text-center font-extrabold text-white text-sm sm:text-base">${Number(r.lost || 0)}</td>
+                    <td class="px-3 py-3 text-center font-extrabold text-white text-sm sm:text-base">${tnr}</td>
+                    <td class="px-3 py-3 text-center font-black text-white text-sm sm:text-base">${Number(r.points || 0)}</td>
+                    <td class="px-3 py-3 text-center font-extrabold text-white text-sm sm:text-base">${nrr}</td>
+                </tr>
+            `;
+        }).join('');
+    }
 
     applySocialLinks();
 

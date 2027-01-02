@@ -48,6 +48,7 @@
             <button onclick="switchTab('tab-payment-settings')" id="btn-tab-payment-settings" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Payment & Prize Settings</button>
             <button onclick="switchTab('tab-notices')" id="btn-tab-notices" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Notices</button>
             <button onclick="switchTab('tab-committee')" id="btn-tab-committee" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Committee & Matches</button>
+            <button onclick="switchTab('tab-point-table'); loadAdminPointTable();" id="btn-tab-point-table" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Point Table</button>
             <button onclick="switchTab('tab-about-rules')" id="btn-tab-about-rules" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">About & Rules</button>
             <button onclick="switchTab('tab-bid-increment-rules')" id="btn-tab-bid-increment-rules" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Bid Increment Rules</button></div>
 
@@ -473,6 +474,14 @@
                 </div>
                 <input type="text" id="match-venue" placeholder="Venue Ground Name" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
                 <input type="datetime-local" id="match-date" required class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <select id="match-status" class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                        <option value="Scheduled">Status: Scheduled</option>
+                        <option value="Live">Status: Live</option>
+                        <option value="Completed">Status: Completed</option>
+                    </select>
+                    <input type="text" id="match-live-url" placeholder="Live Stream URL (Optional)" class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-white text-sm">
+                </div>
                 <button type="submit" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition">Schedule Match</button>
             </form>
         </div>
@@ -482,7 +491,7 @@
                 <h3 class="text-lg font-bold text-white">
                     <i class="fa-solid fa-list-check mr-2 text-emerald-400"></i> Scheduled Matches
                 </h3>
-                <button type="button" onclick="loadAdminMatches()" class="text-xs font-bold text-slate-300 hover:text-white bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg transition">
+                <button type="button" onclick="refreshAdminMatches()" class="text-xs font-bold text-slate-300 hover:text-white bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg transition">
                     <i class="fa-solid fa-rotate mr-1"></i> Refresh
                 </button>
             </div>
@@ -492,6 +501,151 @@
         </div>
     </div>
     </div>
+    </div>
+
+    <!-- MODAL: EDIT MATCH FIXTURE -->
+    <div id="edit-match-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex justify-center items-center z-50 p-4 overflow-y-auto">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl my-auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="text-lg font-bold text-amber-400">
+                    <i class="fa-solid fa-pen-to-square mr-2"></i> Edit Match Fixture
+                </h3>
+                <button type="button" onclick="closeEditMatchModal()" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <form id="edit-match-form" onsubmit="handleUpdateMatch(event)" class="space-y-3">
+                <input type="hidden" id="edit-match-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Team A</label>
+                        <select id="edit-match-teama" required onchange="syncEditMatchTeamDropdowns()" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Team B</label>
+                        <select id="edit-match-teamb" required onchange="syncEditMatchTeamDropdowns()" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm"></select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Venue Ground</label>
+                        <input type="text" id="edit-match-venue" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Match Date & Time</label>
+                        <input type="datetime-local" id="edit-match-date" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Match Status</label>
+                        <select id="edit-match-status" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm">
+                            <option value="Scheduled">Scheduled</option>
+                            <option value="Live">Live</option>
+                            <option value="Completed">Completed</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Won Team (for Point Table)</label>
+                        <select id="edit-match-wonteam" onchange="autoFillMatchResultFromWinner()" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm">
+                            <option value="">None / TBD</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Match Result</label>
+                    <input type="text" id="edit-match-result" placeholder="e.g. Bamundi Thunder Kings won by 15 runs" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Live Stream URL (Optional)</label>
+                    <input type="text" id="edit-match-liveurl" placeholder="https://www.youtube.com/watch?v=..." class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white text-sm">
+                </div>
+                <p class="text-[11px] text-slate-400 bg-slate-950/60 border border-slate-800 rounded-lg p-2.5">
+                    <i class="fa-solid fa-circle-info text-indigo-400 mr-1"></i>
+                    Setting Status to <strong class="text-amber-300">Completed</strong> and selecting a <strong class="text-emerald-300">Won Team</strong> (or Tie / No Result) automatically recalculates the Point Table.
+                </p>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeEditMatchModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl text-xs font-bold transition">Cancel</button>
+                    <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-5 py-2 rounded-xl text-xs font-bold transition">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i> Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- TAB: POINT TABLE MANAGER -->
+    <div id="tab-point-table" class="space-y-6 admin-tab hidden">
+        <div class="bg-slate-800 p-5 rounded-xl border border-slate-700 space-y-4">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div>
+                    <h3 class="text-lg font-bold text-white">
+                        <i class="fa-solid fa-ranking-star mr-2 text-amber-400"></i> Point Table Manager
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Auto-calculated from Completed matches. Edit any row manually and save — manual rows stay locked until reset to Auto.
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="recalculateAdminPointTable(false)" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3.5 py-2 rounded-xl text-xs transition">
+                        <i class="fa-solid fa-arrows-rotate mr-1"></i> Sync Auto
+                    </button>
+                    <button type="button" onclick="recalculateAdminPointTable(true)" class="bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold px-3.5 py-2 rounded-xl text-xs transition">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Recalculate All
+                    </button>
+                    <button type="button" onclick="loadAdminPointTable()" class="bg-slate-900 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold px-3 py-2 rounded-xl text-xs transition">
+                        <i class="fa-solid fa-rotate mr-1"></i> Refresh
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs text-slate-300 min-w-[820px]">
+                    <thead class="bg-slate-900 text-slate-400 uppercase text-[11px]">
+                        <tr>
+                            <th class="p-3">Team</th>
+                            <th class="p-3 text-center">Mode</th>
+                            <th class="p-3 text-center w-20">Played</th>
+                            <th class="p-3 text-center w-20">Won</th>
+                            <th class="p-3 text-center w-20">Lost</th>
+                            <th class="p-3 text-center w-20">Tied</th>
+                            <th class="p-3 text-center w-20">NR</th>
+                            <th class="p-3 text-center w-24">Points</th>
+                            <th class="p-3 text-center w-28">NRR</th>
+                            <th class="p-3 text-right w-40">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-point-table-body" class="divide-y divide-slate-700">
+                        <tr><td colspan="10" class="p-4 text-center text-slate-400">Loading point table...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="pt-4 border-t border-slate-700/80 flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+                <div class="flex-1">
+                    <label for="admin-point-table-footer-input" class="block text-xs font-bold text-slate-300 mb-1">
+                        Footer Text (shown at bottom of Point Table)
+                    </label>
+                    <input
+                        type="text"
+                        id="admin-point-table-footer-input"
+                        value="TOP 2 TEAMS QUALIFY FOR THE NEXT ROUND"
+                        oninput="onPointTableFooterInput()"
+                        placeholder="e.g. TOP 2 TEAMS QUALIFY FOR THE NEXT ROUND"
+                        class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
+                    >
+                </div>
+                <button type="button" onclick="savePointTableFooter()" class="bg-indigo-500 hover:bg-indigo-400 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition shrink-0">
+                    <i class="fa-solid fa-floppy-disk mr-1"></i> Save Footer
+                </button>
+            </div>
+        </div>
+
+        <!-- LIVE BROADCAST PREVIEW -->
+        <div class="bg-slate-800 p-5 rounded-xl border border-slate-700 space-y-3">
+            <h4 class="text-sm font-bold text-slate-200 uppercase tracking-wider">
+                <i class="fa-solid fa-eye mr-1.5 text-indigo-400"></i> Live Site Preview
+            </h4>
+            <div id="admin-point-table-preview" class="overflow-x-auto"></div>
+        </div>
     </div>
 
     
@@ -899,7 +1053,7 @@
         document.querySelectorAll('.admin-tab').forEach(el => el.classList.add('hidden'));
         document.getElementById(tabId).classList.remove('hidden');
 
-        ['btn-tab-registrants', 'btn-tab-auction', 'btn-tab-notices', 'btn-tab-committee', 'btn-tab-payment-settings','btn-tab-about-rules','btn-tab-bid-increment-rules',].forEach(btnId => {
+        ['btn-tab-registrants', 'btn-tab-auction', 'btn-tab-notices', 'btn-tab-committee', 'btn-tab-point-table', 'btn-tab-payment-settings','btn-tab-about-rules','btn-tab-bid-increment-rules'].forEach(btnId => {
             const btn = document.getElementById(btnId);
             btn.className = 'px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
         });
@@ -2445,7 +2599,8 @@ function exportAuctionCSV() {
             teamB,
             venue: document.getElementById('match-venue').value.trim(),
             matchDate: document.getElementById('match-date').value,
-            status: 'Scheduled'
+            status: document.getElementById('match-status')?.value || 'Scheduled',
+            liveUrl: document.getElementById('match-live-url')?.value.trim() || ''
         };
 
         try {
@@ -2465,11 +2620,193 @@ function exportAuctionCSV() {
             await loadPublicData();
         } catch (err) {
             console.error('Create match error:', err);
-            showAlert(`Failed to schedule match: ${err.message}`);
+            showAlert(`Failed to schedule match: ${err.message}`, true);
         }
     }
+
+    let adminMatchesCache = [];
+    let adminTeamsCache = [];
+    let adminPointTableCache = [];
+    let adminPointTableFooter = 'TOP 2 TEAMS QUALIFY FOR THE NEXT ROUND';
+
+    const POINT_TABLE_COLORS = [
+        { bg: '#84e132', text: '#0f172a' },
+        { bg: '#f5b82e', text: '#0f172a' },
+        { bg: '#5ad2f4', text: '#0f172a' },
+        { bg: '#c04ad9', text: '#ffffff' },
+        { bg: '#2dd4bf', text: '#0f172a' },
+        { bg: '#fb7185', text: '#ffffff' },
+        { bg: '#a78bfa', text: '#0f172a' },
+        { bg: '#38bdf8', text: '#0f172a' }
+    ];
+
+    function sanitizeExternalHref(raw) {
+        const clean = String(raw || '').trim();
+        if (!clean) return '';
+        if (/^javascript:/i.test(clean) || /^data:/i.test(clean)) return '';
+        return /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
+    }
+
+    function toDateTimeLocalValue(dateVal) {
+        if (!dateVal) return '';
+        const d = new Date(dateVal);
+        if (Number.isNaN(d.getTime())) return '';
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function syncEditMatchTeamDropdowns(preferredWinner = null) {
+        const selA = document.getElementById('edit-match-teama');
+        const selB = document.getElementById('edit-match-teamb');
+        const winSel = document.getElementById('edit-match-wonteam');
+        if (!selA || !selB || !winSel) return;
+
+        const valA = normalizeTeamName(selA.value);
+        const valB = normalizeTeamName(selB.value);
+
+        Array.from(selA.options).forEach((opt) => {
+            opt.disabled = Boolean(opt.value) && valB !== '' && opt.value.toLowerCase() === valB.toLowerCase();
+        });
+        Array.from(selB.options).forEach((opt) => {
+            opt.disabled = Boolean(opt.value) && valA !== '' && opt.value.toLowerCase() === valA.toLowerCase();
+        });
+
+        const currentWinner = preferredWinner !== null ? preferredWinner : winSel.value;
+        const options = [
+            { value: '', label: 'None / TBD' },
+            ...(valA ? [{ value: valA, label: `${valA} (Won)` }] : []),
+            ...(valB ? [{ value: valB, label: `${valB} (Won)` }] : []),
+            { value: 'Tie', label: 'Match Tied' },
+            { value: 'No Result', label: 'No Result' }
+        ];
+
+        winSel.innerHTML = options.map((o) =>
+            `<option value="${escapeMatchHtml(o.value)}">${escapeMatchHtml(o.label)}</option>`
+        ).join('');
+
+        const matchOpt = options.find((o) => o.value.toLowerCase() === String(currentWinner || '').trim().toLowerCase());
+        winSel.value = matchOpt ? matchOpt.value : '';
+    }
+
+    function autoFillMatchResultFromWinner() {
+        const winVal = document.getElementById('edit-match-wonteam')?.value || '';
+        const resInput = document.getElementById('edit-match-result');
+        const statusSel = document.getElementById('edit-match-status');
+        if (!resInput) return;
+
+        if (winVal) {
+            if (statusSel && statusSel.value !== 'Completed') {
+                statusSel.value = 'Completed';
+            }
+            const cur = resInput.value.trim();
+            if (!cur || cur === 'TBD' || cur === 'Match Tied' || cur === 'No Result' || / won$/i.test(cur)) {
+                if (winVal === 'Tie') resInput.value = 'Match Tied';
+                else if (winVal === 'No Result') resInput.value = 'No Result';
+                else resInput.value = `${winVal} won`;
+            }
+        }
+    }
+
+    function openEditMatchModal(matchId) {
+        const match = adminMatchesCache.find((m) => String(m._id || m.id) === String(matchId));
+        if (!match) {
+            showAlert('Match record not found.', true);
+            return;
+        }
+
+        const teamsSet = new Set(adminTeamsCache);
+        if (match.teamA) teamsSet.add(normalizeTeamName(match.teamA));
+        if (match.teamB) teamsSet.add(normalizeTeamName(match.teamB));
+        const teams = Array.from(teamsSet).sort((a, b) => a.localeCompare(b));
+
+        fillSelectOptions(document.getElementById('edit-match-teama'), teams, 'Select Team A...');
+        fillSelectOptions(document.getElementById('edit-match-teamb'), teams, 'Select Team B...');
+
+        document.getElementById('edit-match-id').value = match._id || match.id;
+        document.getElementById('edit-match-teama').value = normalizeTeamName(match.teamA);
+        document.getElementById('edit-match-teamb').value = normalizeTeamName(match.teamB);
+        document.getElementById('edit-match-venue').value = match.venue || '';
+        document.getElementById('edit-match-date').value = toDateTimeLocalValue(match.matchDate);
+        document.getElementById('edit-match-status').value = match.status || 'Scheduled';
+        document.getElementById('edit-match-result').value = match.result || 'TBD';
+        document.getElementById('edit-match-liveurl').value = match.liveUrl || '';
+
+        syncEditMatchTeamDropdowns(match.wonTeam || '');
+        document.getElementById('edit-match-modal').classList.remove('hidden');
+    }
+
+    function closeEditMatchModal() {
+        document.getElementById('edit-match-modal').classList.add('hidden');
+    }
+
+    async function handleUpdateMatch(e) {
+        e.preventDefault();
+        const id = document.getElementById('edit-match-id').value;
+        const teamA = normalizeTeamName(document.getElementById('edit-match-teama').value);
+        const teamB = normalizeTeamName(document.getElementById('edit-match-teamb').value);
+
+        if (!teamA || !teamB) {
+            showAlert('Please select both Team A and Team B.', true);
+            return;
+        }
+        if (teamA.toLowerCase() === teamB.toLowerCase()) {
+            showAlert('Team A and Team B must be different.', true);
+            return;
+        }
+
+        const payload = {
+            teamA,
+            teamB,
+            venue: document.getElementById('edit-match-venue').value.trim(),
+            matchDate: document.getElementById('edit-match-date').value,
+            status: document.getElementById('edit-match-status').value,
+            wonTeam: document.getElementById('edit-match-wonteam').value,
+            result: document.getElementById('edit-match-result').value.trim() || 'TBD',
+            liveUrl: document.getElementById('edit-match-liveurl').value.trim()
+        };
+
+        try {
+            const res = await fetch(`/api/admin/matches/${encodeURIComponent(id)}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || data.message || `HTTP ${res.status}`);
+
+            closeEditMatchModal();
+            showAlert(data.message || 'Match updated successfully!');
+            if (Array.isArray(data.pointTable)) {
+                adminPointTableCache = data.pointTable;
+                renderAdminPointTable(data.pointTable);
+            }
+            await refreshAdminMatches();
+        } catch (err) {
+            console.error('Update match error:', err);
+            showAlert(`Failed to update match: ${err.message}`, true);
+        }
+    }
+
+    async function refreshAdminMatches() {
+        try {
+            const res = await fetch('/api/admin/matches', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const matches = await res.json();
+            await loadAdminMatches(Array.isArray(matches) ? matches : []);
+        } catch (err) {
+            console.error('Refresh matches error:', err);
+            showAlert('Failed to refresh matches.', true);
+        }
+    }
+
     async function deleteAdminMatch(encodedId) {
         if (!encodedId) return;
+        if (!confirm('Delete this match fixture? The Point Table will be recalculated.')) return;
         try {
             const res = await fetch(`/api/admin/matches/${encodedId}`, {
                 method: 'DELETE',
@@ -2479,11 +2816,271 @@ function exportAuctionCSV() {
             if (!res.ok) {
                 throw new Error(data.error || data.message || `HTTP ${res.status}`);
             }
-            showAlert('Match deleted.');
-            await loadAdminMatches();
+            showAlert('Match deleted and point table updated.');
+            if (Array.isArray(data.pointTable)) {
+                adminPointTableCache = data.pointTable;
+                renderAdminPointTable(data.pointTable);
+            }
+            await refreshAdminMatches();
         } catch (err) {
             console.error('Delete match error:', err);
-            showAlert(`Failed to delete match: ${err.message}`);
+            showAlert(`Failed to delete match: ${err.message}`, true);
+        }
+    }
+
+    // --- POINT TABLE ADMIN FUNCTIONS ---
+    async function loadAdminPointTable() {
+        try {
+            const [resTable, resCfg] = await Promise.all([
+                fetch('/api/admin/point-table', { headers: { 'Authorization': `Bearer ${token}` } }),
+                fetch('/api/public/config')
+            ]);
+            if (!resTable.ok) throw new Error(`HTTP ${resTable.status}`);
+            const rows = await resTable.json();
+            if (resCfg.ok) {
+                const cfg = await resCfg.json();
+                if (cfg && cfg.pointTableFooter) {
+                    adminPointTableFooter = cfg.pointTableFooter;
+                }
+            }
+            const footerInput = document.getElementById('admin-point-table-footer-input');
+            if (footerInput) footerInput.value = adminPointTableFooter;
+            adminPointTableCache = Array.isArray(rows) ? rows : [];
+            renderAdminPointTable(adminPointTableCache);
+        } catch (err) {
+            console.error('Load point table error:', err);
+            const tbody = document.getElementById('admin-point-table-body');
+            if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-rose-400">Failed to load point table.</td></tr>`;
+        }
+    }
+
+    function onPointTableFooterInput() {
+        const footerInput = document.getElementById('admin-point-table-footer-input');
+        adminPointTableFooter = (footerInput?.value || '').trim() || 'TOP 2 TEAMS QUALIFY FOR THE NEXT ROUND';
+        const previewFooter = document.getElementById('preview-point-table-footer');
+        if (previewFooter) previewFooter.textContent = adminPointTableFooter;
+    }
+
+    async function savePointTableFooter() {
+        const footerInput = document.getElementById('admin-point-table-footer-input');
+        const pointTableFooter = (footerInput?.value || '').trim();
+        try {
+            const res = await fetch('/api/admin/point-table/footer', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ pointTableFooter })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+            adminPointTableFooter = data.pointTableFooter || 'TOP 2 TEAMS QUALIFY FOR THE NEXT ROUND';
+            if (footerInput) footerInput.value = adminPointTableFooter;
+            const previewFooter = document.getElementById('preview-point-table-footer');
+            if (previewFooter) previewFooter.textContent = adminPointTableFooter;
+            showAlert(data.message || 'Point table footer saved!');
+        } catch (err) {
+            console.error('Save point table footer error:', err);
+            showAlert(`Failed to save footer: ${err.message}`, true);
+        }
+    }
+
+    function autoCalcRowPoints(rowId) {
+        const won = Math.max(0, Number(document.getElementById(`pt-won-${rowId}`)?.value) || 0);
+        const lost = Math.max(0, Number(document.getElementById(`pt-lost-${rowId}`)?.value) || 0);
+        const tied = Math.max(0, Number(document.getElementById(`pt-tied-${rowId}`)?.value) || 0);
+        const nr = Math.max(0, Number(document.getElementById(`pt-nr-${rowId}`)?.value) || 0);
+
+        const playedEl = document.getElementById(`pt-played-${rowId}`);
+        const ptsEl = document.getElementById(`pt-points-${rowId}`);
+        if (playedEl) playedEl.value = won + lost + tied + nr;
+        if (ptsEl) ptsEl.value = won * 2 + tied + nr;
+    }
+
+    function renderAdminPointTable(rows) {
+        const tbody = document.getElementById('admin-point-table-body');
+        const preview = document.getElementById('admin-point-table-preview');
+        if (!tbody) return;
+
+        if (!Array.isArray(rows) || rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-slate-400">No teams found yet. Add Team Owners or click Sync Auto.</td></tr>`;
+            if (preview) preview.innerHTML = `<div class="text-xs text-slate-400">No point table entries yet.</div>`;
+            return;
+        }
+
+        tbody.innerHTML = rows.map((row, idx) => {
+            const id = String(row._id || row.id);
+            const safeId = escapeMatchHtml(id);
+            const theme = POINT_TABLE_COLORS[idx % POINT_TABLE_COLORS.length];
+            const nrrVal = Number(row.nrr || 0).toFixed(3);
+            const isManual = Boolean(row.isManualOverride);
+
+            return `
+                <tr class="hover:bg-slate-900/40 transition">
+                    <td class="p-3 font-extrabold text-white whitespace-nowrap">
+                        <span class="inline-block w-2.5 h-2.5 rounded-sm mr-2 align-middle" style="background:${theme.bg}"></span>
+                        ${escapeMatchHtml(row.teamName)}
+                    </td>
+                    <td class="p-3 text-center">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                            isManual
+                                ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                        }">${isManual ? 'Manual' : 'Auto'}</span>
+                    </td>
+                    <td class="p-2 text-center"><input id="pt-played-${safeId}" type="number" min="0" value="${Number(row.played || 0)}" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-center text-white"></td>
+                    <td class="p-2 text-center"><input id="pt-won-${safeId}" type="number" min="0" value="${Number(row.won || 0)}" oninput="autoCalcRowPoints('${safeId}')" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-center text-white"></td>
+                    <td class="p-2 text-center"><input id="pt-lost-${safeId}" type="number" min="0" value="${Number(row.lost || 0)}" oninput="autoCalcRowPoints('${safeId}')" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-center text-white"></td>
+                    <td class="p-2 text-center"><input id="pt-tied-${safeId}" type="number" min="0" value="${Number(row.tied || 0)}" oninput="autoCalcRowPoints('${safeId}')" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-center text-white"></td>
+                    <td class="p-2 text-center"><input id="pt-nr-${safeId}" type="number" min="0" value="${Number(row.noResult || 0)}" oninput="autoCalcRowPoints('${safeId}')" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-center text-white"></td>
+                    <td class="p-2 text-center"><input id="pt-points-${safeId}" type="number" min="0" value="${Number(row.points || 0)}" class="w-20 bg-slate-950 border border-amber-500/40 rounded-lg px-2 py-1 text-center font-bold text-amber-300"></td>
+                    <td class="p-2 text-center"><input id="pt-nrr-${safeId}" type="number" step="0.001" value="${nrrVal}" class="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-center text-white"></td>
+                    <td class="p-2 text-right whitespace-nowrap space-x-1">
+                        <button type="button" onclick="savePointTableRow('${safeId}')" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-2.5 py-1.5 rounded-lg text-[11px] transition">
+                            Save
+                        </button>
+                        ${isManual ? `
+                        <button type="button" onclick="resetPointTableRow('${safeId}')" class="bg-indigo-500/20 hover:bg-indigo-500 text-indigo-300 hover:text-white border border-indigo-500/30 font-bold px-2.5 py-1.5 rounded-lg text-[11px] transition">
+                            Auto
+                        </button>` : ''}
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        if (preview) {
+            preview.innerHTML = buildBroadcastPointTableHtml(rows);
+        }
+    }
+
+    function buildBroadcastPointTableHtml(rows) {
+        const bodyRows = rows.map((r, idx) => {
+            const theme = POINT_TABLE_COLORS[idx % POINT_TABLE_COLORS.length];
+            const nrr = Number(r.nrr || 0).toFixed(3);
+            const tnr = `${Number(r.tied || 0)}/${Number(r.noResult || 0)}`;
+            return `
+                <tr class="border-b border-indigo-400/25">
+                    <td class="p-0 w-[38%] min-w-[200px]">
+                        <div class="px-4 py-2.5 font-black uppercase text-xs sm:text-sm tracking-wide truncate" style="background:${theme.bg}; color:${theme.text};">
+                            ${escapeMatchHtml(r.teamName)}
+                        </div>
+                    </td>
+                    <td class="px-3 py-2.5 text-center font-extrabold text-white text-sm">${Number(r.played || 0)}</td>
+                    <td class="px-3 py-2.5 text-center font-extrabold text-white text-sm">${Number(r.won || 0)}</td>
+                    <td class="px-3 py-2.5 text-center font-extrabold text-white text-sm">${Number(r.lost || 0)}</td>
+                    <td class="px-3 py-2.5 text-center font-extrabold text-white text-sm">${tnr}</td>
+                    <td class="px-3 py-2.5 text-center font-black text-white text-sm">${Number(r.points || 0)}</td>
+                    <td class="px-3 py-2.5 text-center font-extrabold text-white text-sm">${nrr}</td>
+                </tr>
+            `;
+        }).join('');
+
+        return `
+            <div class="rounded-xl overflow-hidden border border-indigo-500/40 shadow-2xl" style="background: linear-gradient(180deg, #211b63 0%, #1c1852 100%);">
+                <div class="px-5 pt-4 pb-2">
+                    <h3 class="text-xl sm:text-2xl font-black text-white tracking-wider uppercase">POINT TABLE</h3>
+                </div>
+                <div class="px-5 py-1.5" style="background:#7c5dfa;">
+                    <p class="text-[11px] sm:text-xs font-extrabold text-white tracking-widest uppercase">BAMUNDI GRAM PREMIER LEAGUE</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse">
+                        <thead>
+                            <tr class="border-b border-indigo-400/30 text-[11px] font-black text-indigo-100 uppercase tracking-wider">
+                                <th class="px-4 py-2.5 text-left"></th>
+                                <th class="px-3 py-2.5 text-center">PLAYED</th>
+                                <th class="px-3 py-2.5 text-center">WON</th>
+                                <th class="px-3 py-2.5 text-center">LOST</th>
+                                <th class="px-3 py-2.5 text-center">T/NR</th>
+                                <th class="px-3 py-2.5 text-center">POINTS</th>
+                                <th class="px-3 py-2.5 text-center">NRR</th>
+                            </tr>
+                        </thead>
+                        <tbody>${bodyRows}</tbody>
+                    </table>
+                </div>
+                <div class="px-4 py-2.5 text-center border-t border-indigo-400/20">
+                    <p id="preview-point-table-footer" class="text-[11px] sm:text-xs font-black text-white tracking-widest uppercase">${escapeMatchHtml(adminPointTableFooter)}</p>
+                </div>
+            </div>
+        `;
+    }
+
+    async function savePointTableRow(rowId) {
+        const payload = {
+            played: Number(document.getElementById(`pt-played-${rowId}`)?.value) || 0,
+            won: Number(document.getElementById(`pt-won-${rowId}`)?.value) || 0,
+            lost: Number(document.getElementById(`pt-lost-${rowId}`)?.value) || 0,
+            tied: Number(document.getElementById(`pt-tied-${rowId}`)?.value) || 0,
+            noResult: Number(document.getElementById(`pt-nr-${rowId}`)?.value) || 0,
+            points: Number(document.getElementById(`pt-points-${rowId}`)?.value) || 0,
+            nrr: Number(document.getElementById(`pt-nrr-${rowId}`)?.value) || 0,
+            isManualOverride: true
+        };
+
+        try {
+            const res = await fetch(`/api/admin/point-table/${encodeURIComponent(rowId)}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+            adminPointTableCache = data.pointTable || adminPointTableCache;
+            renderAdminPointTable(adminPointTableCache);
+            showAlert(data.message || 'Point table row saved!');
+        } catch (err) {
+            console.error('Save point table row error:', err);
+            showAlert(`Failed to save row: ${err.message}`, true);
+        }
+    }
+
+    async function resetPointTableRow(rowId) {
+        try {
+            const res = await fetch(`/api/admin/point-table/reset/${encodeURIComponent(rowId)}`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+            adminPointTableCache = data.pointTable || [];
+            renderAdminPointTable(adminPointTableCache);
+            showAlert(data.message || 'Row reset to auto calculation.');
+        } catch (err) {
+            console.error('Reset point table row error:', err);
+            showAlert(`Failed to reset row: ${err.message}`, true);
+        }
+    }
+
+    async function recalculateAdminPointTable(forceResetManual = false) {
+        if (forceResetManual && !confirm('Recalculate ALL teams from completed matches? This will reset manual edits for Played/Won/Lost/Tied/NR/Points (NRR is kept).')) {
+            return;
+        }
+        try {
+            const res = await fetch('/api/admin/point-table/recalculate', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ forceResetManual })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+            adminPointTableCache = data.pointTable || [];
+            renderAdminPointTable(adminPointTableCache);
+            showAlert(data.message || 'Point table recalculated!');
+        } catch (err) {
+            console.error('Recalculate error:', err);
+            showAlert(`Failed to recalculate: ${err.message}`, true);
         }
     }
 
@@ -2511,7 +3108,16 @@ function exportAuctionCSV() {
             // Load Rules
             allRules = data.rules || [];
             if(data.matches) await loadAdminMatches(data.matches);
-            if(data.players) await loadMatchTeamDropdowns(data.players)
+            if(data.players) await loadMatchTeamDropdowns(data.players);
+            if (data.pointTableFooter) {
+                adminPointTableFooter = data.pointTableFooter;
+                const footerInput = document.getElementById('admin-point-table-footer-input');
+                if (footerInput) footerInput.value = adminPointTableFooter;
+            }
+            if(data.pointTable) {
+                adminPointTableCache = data.pointTable;
+                renderAdminPointTable(data.pointTable);
+            }
             if (data.notices){
                 document.getElementById('notices-list').innerHTML = data.notices.map(n => `
                     <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 flex justify-between items-center ">
@@ -2668,6 +3274,7 @@ function exportAuctionCSV() {
 
         try {
             const teams = extractTeamNames(Array.isArray(players) ? players : []);
+            adminTeamsCache = teams;
 
             fillSelectOptions(selectA, teams, teams.length ? 'Select Team A...' : 'No teams found');
             fillSelectOptions(selectB, teams, teams.length ? 'Select Team B...' : 'No teams found');
@@ -2685,21 +3292,36 @@ function exportAuctionCSV() {
         if (!container) return;
 
         try {
-            
-            if (matches.length === 0) {
+            const list = Array.isArray(matches) ? matches : [];
+            adminMatchesCache = list;
+            if (list.length === 0) {
                 container.innerHTML = `<div class="p-4 rounded-xl bg-slate-900/60 border border-slate-700/60 text-slate-400 text-xs text-center">No scheduled matches yet.</div>`;
                 return;
             }
 
-            container.innerHTML = matches.map((m) => {
-                const id = encodeURIComponent(String(m._id || m.id || ''));
+            container.innerHTML = list.map((m) => {
+                const rawId = String(m._id || m.id || '');
+                const id = encodeURIComponent(rawId);
                 const dateLabel = m.matchDate
                     ? new Date(m.matchDate).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
                     : 'TBD';
+                const status = m.status || 'Scheduled';
+                const statusCls = status === 'Live'
+                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                    : (status === 'Completed'
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                        : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30');
+                const safeLiveUrl = sanitizeExternalHref(m.liveUrl);
 
                 return `
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-900 border border-slate-700/80">
-                        <div class="space-y-1 min-w-0">
+                        <div class="space-y-1.5 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${statusCls}">
+                                    ${status === 'Live' ? '● ' : ''}${escapeMatchHtml(status)}
+                                </span>
+                                ${safeLiveUrl ? `<a href="${escapeMatchHtml(safeLiveUrl)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 border border-red-500/30 hover:bg-red-500 hover:text-white transition"><i class="fa-brands fa-youtube mr-1"></i>Live Link</a>` : ''}
+                            </div>
                             <div class="font-extrabold text-white truncate">
                                 ${escapeMatchHtml(m.teamA)} <span class="text-amber-400 text-xs mx-1">VS</span> ${escapeMatchHtml(m.teamB)}
                             </div>
@@ -2707,14 +3329,28 @@ function exportAuctionCSV() {
                                 <span><i class="fa-regular fa-clock mr-1 text-indigo-400"></i>${escapeMatchHtml(dateLabel)}</span>
                                 <span><i class="fa-solid fa-location-dot mr-1 text-amber-400"></i>${escapeMatchHtml(m.venue)}</span>
                             </div>
+                            ${(m.wonTeam || (m.result && m.result !== 'TBD')) ? `
+                            <div class="text-xs flex flex-wrap items-center gap-2 pt-0.5">
+                                ${m.wonTeam ? `<span class="text-[11px] font-bold text-amber-300"><i class="fa-solid fa-trophy mr-1"></i>${escapeMatchHtml(m.wonTeam)}</span>` : ''}
+                                ${m.result && m.result !== 'TBD' ? `<span class="text-[11px] text-emerald-300">${escapeMatchHtml(m.result)}</span>` : ''}
+                            </div>` : ''}
                         </div>
-                        <button
-                            type="button"
-                            onclick="deleteAdminMatch('${id}')"
-                            class="shrink-0 bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold px-3 py-1.5 rounded-lg text-xs transition"
-                        >
-                            <i class="fa-solid fa-trash mr-1"></i> Delete
-                        </button>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button
+                                type="button"
+                                onclick="openEditMatchModal('${escapeMatchHtml(rawId)}')"
+                                class="bg-indigo-500/20 hover:bg-indigo-500 text-indigo-300 hover:text-white border border-indigo-500/30 font-bold px-3 py-1.5 rounded-lg text-xs transition"
+                            >
+                                <i class="fa-solid fa-pen-to-square mr-1"></i> Edit
+                            </button>
+                            <button
+                                type="button"
+                                onclick="deleteAdminMatch('${id}')"
+                                class="bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold px-3 py-1.5 rounded-lg text-xs transition"
+                            >
+                                <i class="fa-solid fa-trash mr-1"></i> Delete
+                            </button>
+                        </div>
                     </div>
                 `;
             }).join('');

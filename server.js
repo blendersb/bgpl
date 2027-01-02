@@ -142,6 +142,7 @@ mongoose.connect(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/bgpl_tourna
     console.log('Secure MongoDB Connected');
     await seedDefaultContent();
     await seedDefaultPrizes();
+    await recalculatePointTable();
   })
   .catch(err => console.error('MongoDB Connection Error:', err));
 
@@ -224,7 +225,23 @@ const matchSchema = new mongoose.Schema({
     venue: { type: String, required: true },
     matchDate: { type: Date, required: true },
     status: { type: String, enum: ['Scheduled', 'Live', 'Completed'], default: 'Scheduled' },
-    result: { type: String, default: 'TBD' }
+    result: { type: String, default: 'TBD' },
+    wonTeam: { type: String, default: '' },
+    liveUrl: { type: String, default: '' }
+});
+
+const pointTableSchema = new mongoose.Schema({
+    teamName: { type: String, required: true, trim: true },
+    teamKey: { type: String, required: true, unique: true, trim: true, lowercase: true },
+    played: { type: Number, default: 0 },
+    won: { type: Number, default: 0 },
+    lost: { type: Number, default: 0 },
+    tied: { type: Number, default: 0 },
+    noResult: { type: Number, default: 0 },
+    points: { type: Number, default: 0 },
+    nrr: { type: Number, default: 0 },
+    isManualOverride: { type: Boolean, default: false },
+    updatedAt: { type: Date, default: Date.now }
 });
 
 // --- Schemas & Models ---
@@ -276,7 +293,8 @@ const feesSchema = new mongoose.Schema({
     ownerFee: { type: Number, default: 2000 },
     bothFee: { type: Number, default: 2200 },
     upiId: { type: String, default: 'bgpl2027@upi' },
-    qrCodeUrl: { type: String, default: '/uploads/qr-default.png' }
+    qrCodeUrl: { type: String, default: '/uploads/qr-default.png' },
+    pointTableFooter: { type: String, default: 'TOP 2 TEAMS QUALIFY FOR THE NEXT ROUND' }
 });
 const bidIncrementSlabSchema = new mongoose.Schema({
     minPrice: { type: Number, required: true, min: 0 },      // Inclusive lower bound (e.g., 0, 1000, 2000)
@@ -306,6 +324,7 @@ const About = mongoose.model('About', aboutSchema);
 const Registrant = mongoose.model('Registrant', registrantSchema);
 const Notice = mongoose.model('Notice', noticeSchema);
 const Match = mongoose.model('Match', matchSchema);
+const PointTable = mongoose.model('PointTable', pointTableSchema);
 const Prize = mongoose.model('Prize', prizeSchema);
 const Committee = mongoose.model('Committee', committeeSchema);
 const Slide = mongoose.model('Slide', slideSchema);
@@ -350,13 +369,16 @@ app.get('/api/public/data', async (req, res) => {
     try {
         const { filter } = req.query;
         const notices = await Notice.find().sort({ createdAt: -1 });
-        const matches = await Match.find({ status: 'Scheduled' }).sort({ matchDate: 1 });
+        const matches = await Match.find({}).sort({ matchDate: 1 });
+        const pointTable = await PointTable.find({}).sort({ points: -1, nrr: -1, won: -1, teamName: 1 }).lean();
         const prizes = await Prize.find({}).sort({ order: 1, amount: -1 });
         const committee = await Committee.find({}).sort({ order: 1 });
         const slides = await Slide.find().sort({ order: 1 });
         //const approvedPlayers = await Registrant.find({ status: 'Approved' }).select('-__v');
         const rules = await Rule.find().sort({ ruleNumber: 1 });
         const about = await About.findOne() || { title: 'About the League', content: 'The Bamundi Gram Premier League (BGPL) brings together local cricket talent...' };
+        const feeCfg = await FeeConfig.findOne({ key: 'tournament_settings' }).select('pointTableFooter').lean();
+        const pointTableFooter = (feeCfg && feeCfg.pointTableFooter) ? feeCfg.pointTableFooter : 'TOP 2 TEAMS QUALIFY FOR THE NEXT ROUND';
         // Build query filter based on request parameter
         let query = { status: 'Approved' };
         if (filter === 'Player') {
@@ -373,7 +395,7 @@ app.get('/api/public/data', async (req, res) => {
 
         }
         const approvedPlayers = await Registrant.find(query).select('-__v');
-        res.json({ notices, matches, prizes, committee, slides, players: approvedPlayers, rules, about });
+        res.json({ notices, matches, pointTable, pointTableFooter, prizes, committee, slides, players: approvedPlayers, rules, about });
     } catch (err) {
         res.status(500).json({ error: 'Could not fetch tournament data.' });
     }
@@ -385,7 +407,8 @@ app.get('/api/public/dataall', async (req, res) => {
     try {
         const { filter } = req.query;
         const notices = await Notice.find().sort({ createdAt: -1 });
-        const matches = await Match.find({ status: 'Scheduled' }).sort({ matchDate: 1 });
+        const matches = await Match.find({}).sort({ matchDate: 1 });
+        const pointTable = await PointTable.find({}).sort({ points: -1, nrr: -1, won: -1, teamName: 1 }).lean();
         const prizes = await Prize.find({}).sort({ order: 1, amount: -1 });
         const committee = await Committee.find({}).sort({ order: 1 });
         const slides = await Slide.find().sort({ order: 1 });
@@ -393,6 +416,8 @@ app.get('/api/public/dataall', async (req, res) => {
         const rules = await Rule.find().sort({ ruleNumber: 1 });
         const about = await About.findOne() || { title: 'About the League', content: 'The Bamundi Gram Premier League (BGPL) brings together local cricket talent...' };
         const socialLinks = await SocialLink.find({ isActive: true }).sort({ order: 1 }).lean();
+        const feeCfg = await FeeConfig.findOne({ key: 'tournament_settings' }).select('pointTableFooter').lean();
+        const pointTableFooter = (feeCfg && feeCfg.pointTableFooter) ? feeCfg.pointTableFooter : 'TOP 2 TEAMS QUALIFY FOR THE NEXT ROUND';
         // Build query filter based on request parameter
         let query = {};
         if (filter === 'Player') {
@@ -418,7 +443,7 @@ app.get('/api/public/dataall', async (req, res) => {
             spent,
         };
         });
-        res.json({ notices, matches, prizes, committee, slides, players: approvedPlayers, rules, about, socialLinks });
+        res.json({ notices, matches, pointTable, pointTableFooter, prizes, committee, slides, players: approvedPlayers, rules, about, socialLinks });
     } catch (err) {
         res.status(500).json({ error: 'Could not fetch tournament data.' });
     }
@@ -1173,23 +1198,356 @@ app.delete('/api/admin/notices/:id', verifyAdminJwt, async (req, res) => {
     res.json({ success: true, message: 'Notice deleted.' });
 });
 
+// ==========================================
+// POINT TABLE AUTO-CALCULATION HELPER
+// ==========================================
+function cleanTeamDisplay(val) {
+    return String(val || '').trim().replace(/\s+/g, ' ');
+}
+
+function getTeamKey(val) {
+    return cleanTeamDisplay(val).toLowerCase();
+}
+
+function sanitizeLiveUrl(rawUrl) {
+    const clean = String(rawUrl || '').trim();
+    if (!clean) return '';
+    if (/^javascript:/i.test(clean) || /^data:/i.test(clean)) return '';
+    return /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
+}
+
+async function recalculatePointTable({ forceResetManual = false } = {}) {
+    const [owners, matches, existingRows] = await Promise.all([
+        Registrant.find({ role: { $in: ['Team Owner', 'Both'] } }).select('teamName').lean(),
+        Match.find({}).lean(),
+        PointTable.find({}).lean()
+    ]);
+
+    const existingMap = new Map();
+    const statsMap = new Map();
+
+    const ensureTeam = (rawName) => {
+        const display = cleanTeamDisplay(rawName);
+        if (!display || display.toLowerCase() === 'none') return null;
+        const key = display.toLowerCase();
+        if (!statsMap.has(key)) {
+            statsMap.set(key, {
+                teamName: display,
+                teamKey: key,
+                played: 0,
+                won: 0,
+                lost: 0,
+                tied: 0,
+                noResult: 0,
+                points: 0
+            });
+        }
+        return key;
+    };
+
+    existingRows.forEach((row) => {
+        const key = getTeamKey(row.teamKey || row.teamName);
+        if (!key) return;
+        existingMap.set(key, row);
+        ensureTeam(row.teamName);
+    });
+
+    owners.forEach((o) => ensureTeam(o.teamName));
+
+    matches.forEach((m) => {
+        const keyA = ensureTeam(m.teamA);
+        const keyB = ensureTeam(m.teamB);
+        if (!keyA || !keyB || keyA === keyB) return;
+
+        if (String(m.status || '').trim() !== 'Completed') return;
+
+        const outcomeRaw = cleanTeamDisplay(m.wonTeam).toLowerCase();
+        if (!outcomeRaw || outcomeRaw === 'tbd' || outcomeRaw === 'none') return;
+
+        const statA = statsMap.get(keyA);
+        const statB = statsMap.get(keyB);
+
+        if (outcomeRaw === keyA) {
+            statA.played += 1;
+            statA.won += 1;
+            statA.points += 2;
+            statB.played += 1;
+            statB.lost += 1;
+        } else if (outcomeRaw === keyB) {
+            statB.played += 1;
+            statB.won += 1;
+            statB.points += 2;
+            statA.played += 1;
+            statA.lost += 1;
+        } else if (outcomeRaw === 'tie' || outcomeRaw === 'tied') {
+            statA.played += 1;
+            statA.tied += 1;
+            statA.points += 1;
+            statB.played += 1;
+            statB.tied += 1;
+            statB.points += 1;
+        } else if (outcomeRaw === 'no result' || outcomeRaw === 'nr' || outcomeRaw === 'abandoned') {
+            statA.played += 1;
+            statA.noResult += 1;
+            statA.points += 1;
+            statB.played += 1;
+            statB.noResult += 1;
+            statB.points += 1;
+        }
+    });
+
+    const ops = [];
+    for (const [key, stat] of statsMap.entries()) {
+        const existing = existingMap.get(key);
+        if (existing && existing.isManualOverride && !forceResetManual) {
+            continue;
+        }
+        ops.push({
+            updateOne: {
+                filter: { teamKey: key },
+                update: {
+                    $set: {
+                        teamName: existing?.teamName || stat.teamName,
+                        teamKey: key,
+                        played: stat.played,
+                        won: stat.won,
+                        lost: stat.lost,
+                        tied: stat.tied,
+                        noResult: stat.noResult,
+                        points: stat.points,
+                        nrr: existing ? Number(existing.nrr) || 0 : 0,
+                        isManualOverride: false,
+                        updatedAt: new Date()
+                    }
+                },
+                upsert: true
+            }
+        });
+    }
+
+    if (ops.length > 0) {
+        await PointTable.bulkWrite(ops);
+    }
+
+    return PointTable.find({}).sort({ points: -1, nrr: -1, won: -1, teamName: 1 }).lean();
+}
+
 // Manage Matches CRUD
+app.get('/api/admin/matches', verifyAdminJwt, async (req, res) => {
+    try {
+        const matches = await Match.find({}).sort({ matchDate: 1 }).lean();
+        res.json(matches);
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to load matches.' });
+    }
+});
+
 app.post('/api/admin/matches', verifyAdminJwt, async (req, res) => {
     try {
+        const teamA = cleanTeamDisplay(req.body.teamA);
+        const teamB = cleanTeamDisplay(req.body.teamB);
+        if (!teamA || !teamB) {
+            return res.status(400).json({ error: 'Both Team A and Team B are required.' });
+        }
+        if (teamA.toLowerCase() === teamB.toLowerCase()) {
+            return res.status(400).json({ error: 'Team A and Team B must be different.' });
+        }
+
+        const status = ['Scheduled', 'Live', 'Completed'].includes(req.body.status)
+            ? req.body.status
+            : 'Scheduled';
+
         const match = new Match({
-            ...req.body,
-            status: req.body.status || 'Scheduled'
+            teamA,
+            teamB,
+            venue: String(req.body.venue || '').trim(),
+            matchDate: req.body.matchDate,
+            status,
+            result: String(req.body.result || 'TBD').trim() || 'TBD',
+            wonTeam: String(req.body.wonTeam || '').trim(),
+            liveUrl: sanitizeLiveUrl(req.body.liveUrl)
         });
         await match.save();
-        res.status(201).json({ success: true, match });
+        const pointTable = await recalculatePointTable();
+        res.status(201).json({ success: true, match, pointTable });
     } catch (err) {
         res.status(400).json({ error: err.message || 'Failed to schedule match.' });
     }
 });
 
+app.put('/api/admin/matches/:id', verifyAdminJwt, async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ error: 'Invalid match ID.' });
+        }
+
+        const existing = await Match.findById(id);
+        if (!existing) {
+            return res.status(404).json({ error: 'Match not found.' });
+        }
+
+        const teamA = req.body.teamA !== undefined ? cleanTeamDisplay(req.body.teamA) : existing.teamA;
+        const teamB = req.body.teamB !== undefined ? cleanTeamDisplay(req.body.teamB) : existing.teamB;
+        if (!teamA || !teamB) {
+            return res.status(400).json({ error: 'Both Team A and Team B are required.' });
+        }
+        if (teamA.toLowerCase() === teamB.toLowerCase()) {
+            return res.status(400).json({ error: 'Team A and Team B must be different.' });
+        }
+
+        const status = req.body.status !== undefined
+            ? (['Scheduled', 'Live', 'Completed'].includes(req.body.status) ? req.body.status : existing.status)
+            : existing.status;
+
+        const updateFields = {
+            teamA,
+            teamB,
+            venue: req.body.venue !== undefined ? String(req.body.venue).trim() : existing.venue,
+            matchDate: req.body.matchDate !== undefined ? req.body.matchDate : existing.matchDate,
+            status,
+            result: req.body.result !== undefined ? (String(req.body.result).trim() || 'TBD') : existing.result,
+            wonTeam: req.body.wonTeam !== undefined ? String(req.body.wonTeam).trim() : existing.wonTeam,
+            liveUrl: req.body.liveUrl !== undefined ? sanitizeLiveUrl(req.body.liveUrl) : existing.liveUrl
+        };
+
+        const match = await Match.findByIdAndUpdate(id, updateFields, { new: true, runValidators: true });
+        const pointTable = await recalculatePointTable();
+        res.json({ success: true, match, pointTable, message: 'Match updated and point table synced!' });
+    } catch (err) {
+        res.status(400).json({ error: err.message || 'Failed to update match.' });
+    }
+});
+
 app.delete('/api/admin/matches/:id', verifyAdminJwt, async (req, res) => {
-    await Match.findByIdAndDelete(req.params.id);
-    res.json({ success: true, message: 'Match deleted.' });
+    try {
+        await Match.findByIdAndDelete(req.params.id);
+        const pointTable = await recalculatePointTable();
+        res.json({ success: true, pointTable, message: 'Match deleted.' });
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to delete match.' });
+    }
+});
+
+// Point Table Public & Admin Routes
+app.get('/api/point-table', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+        const count = await PointTable.countDocuments();
+        const rows = count === 0
+            ? await recalculatePointTable()
+            : await PointTable.find({}).sort({ points: -1, nrr: -1, won: -1, teamName: 1 }).lean();
+        res.json(rows);
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to load point table.' });
+    }
+});
+
+app.get('/api/admin/point-table', verifyAdminJwt, async (req, res) => {
+    try {
+        const rows = await recalculatePointTable();
+        res.json(rows);
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to load point table.' });
+    }
+});
+
+app.post('/api/admin/point-table/recalculate', verifyAdminJwt, async (req, res) => {
+    try {
+        const forceResetManual = Boolean(req.body && req.body.forceResetManual);
+        const pointTable = await recalculatePointTable({ forceResetManual });
+        res.json({
+            success: true,
+            pointTable,
+            message: forceResetManual
+                ? 'All teams recalculated from matches!'
+                : 'Point table synced from matches (manual overrides preserved).'
+        });
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to recalculate point table.' });
+    }
+});
+
+app.post('/api/admin/point-table/reset/:id', verifyAdminJwt, async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ error: 'Invalid point table ID.' });
+        }
+        const row = await PointTable.findByIdAndUpdate(id, { isManualOverride: false }, { new: true });
+        if (!row) return res.status(404).json({ error: 'Team row not found.' });
+        const pointTable = await recalculatePointTable();
+        res.json({ success: true, pointTable, message: `"${row.teamName}" reset to auto-calculation.` });
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to reset team row.' });
+    }
+});
+
+app.put('/api/admin/point-table/footer', verifyAdminJwt, async (req, res) => {
+    try {
+        const footerText = String(req.body && req.body.pointTableFooter || '').trim();
+        const savedText = footerText || 'TOP 2 TEAMS QUALIFY FOR THE NEXT ROUND';
+
+        await FeeConfig.findOneAndUpdate(
+            { key: 'tournament_settings' },
+            { $set: { pointTableFooter: savedText } },
+            { upsert: true, new: true }
+        );
+
+        res.json({
+            success: true,
+            pointTableFooter: savedText,
+            message: 'Point table footer updated!'
+        });
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to update point table footer.' });
+    }
+});
+
+app.put('/api/admin/point-table/:id', verifyAdminJwt, async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ error: 'Invalid point table ID.' });
+        }
+
+        const row = await PointTable.findById(id);
+        if (!row) return res.status(404).json({ error: 'Team row not found.' });
+
+        const toInt = (v, fallback) => {
+            const n = Number(v);
+            return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : fallback;
+        };
+        const toFloat = (v, fallback) => {
+            const n = Number(v);
+            return Number.isFinite(n) ? Number(n.toFixed(3)) : fallback;
+        };
+
+        const played = toInt(req.body.played, row.played);
+        const won = toInt(req.body.won, row.won);
+        const lost = toInt(req.body.lost, row.lost);
+        const tied = toInt(req.body.tied, row.tied);
+        const noResult = toInt(req.body.noResult, row.noResult);
+        const points = req.body.points !== undefined ? toInt(req.body.points, row.points) : (won * 2 + tied + noResult);
+        const nrr = toFloat(req.body.nrr, row.nrr);
+        const isManualOverride = req.body.isManualOverride !== undefined ? Boolean(req.body.isManualOverride) : true;
+
+        row.played = played;
+        row.won = won;
+        row.lost = lost;
+        row.tied = tied;
+        row.noResult = noResult;
+        row.points = points;
+        row.nrr = nrr;
+        row.isManualOverride = isManualOverride;
+        row.updatedAt = new Date();
+        await row.save();
+
+        const pointTable = await PointTable.find({}).sort({ points: -1, nrr: -1, won: -1, teamName: 1 }).lean();
+        res.json({ success: true, row, pointTable, message: `"${row.teamName}" updated!` });
+    } catch (err) {
+        res.status(400).json({ error: err.message || 'Failed to update point table row.' });
+    }
 });
 
 // Manage Prizes CRUD
